@@ -67,13 +67,14 @@ function switchBook(v,id,tab,target){
 
 const tabs=['单词','课文','语法','闪卡','测验','练习'],symbols=['words','chat','grammar','cards','quiz','list'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
 // Each entry carries the unabridged labels, meaning and the PDF page for this occurrence.
-function wordTypes(labels,pdfPage){
+function wordTypes(w){
+ const labels=w[3],pdfPage=w[6],supplement=w[7]?.supplement
  const badges=labels.split('、').map(name=>{
   const group=name.endsWith('动词')?'v':name.endsWith('形容词')?'f':name==='专有名词'?'p':
-   ['副词','代词'].includes(name)?'a':name==='原书未标注'?'unspecified':name==='名词'?'noun':'j'
+   ['副词','代词'].includes(name)?'a':supplement?'supplemental':name==='名词'?'noun':'j'
   return `<span class="pill ${group}">${name}</span>`
  }).join('')
- return btn('wordPage:'+pdfPage,badges,'type',labels+'，查看教材第 '+(pdfPage-(volume?21:9))+' 页')
+ return btn('wordPage:'+pdfPage,badges+(supplement?'<span class="added">补充</span>':''),'type',typeText(w)+'，查看教材第 '+(pdfPage-(volume?21:9))+' 页')
 }
 let expanded=new Set([1,2,3,4]),filter=0,wordScope=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
 const filters=['全部单词','未掌握','已掌握','已收藏','错题']
@@ -118,15 +119,37 @@ const speed=()=>choices('speed',rates.map(x=>x===1?'1.0×':x+'×'),rates.indexOf
 const mode=()=>choices('mode',modes,state.mode,'mode',icon(state.mode===0?'order':'loop',17),'播放顺序')
 const star=k=>btn('fav:'+k,icon('star',19,has('favs',k)),'ib fav '+(has('favs',k)?'gold':''),has('favs',k)?'取消收藏':'收藏')
 const know=k=>ib('know:'+k,'done',has('known',k)?'取消掌握':'标记掌握',has('known',k)?'green known':'known',19)
-const wordGroups=['全部','课内单词','补充单词','短文单词','会话单词']
-const wordSource=(c,i)=>i>=c.coreCount?2:c.readingCount==null?1:i<c.readingCount?3:4
-const inGroup=(c,i,group)=>!group||(group===1?i<c.coreCount:wordSource(c,i)===group)
+const wordGroups=['全部','课内单词','补充单词']
+const wordSource=(c,i)=>i>=c.coreCount?2:1
+const inGroup=(c,i,group)=>!group||wordSource(c,i)===group
 function wordBar(){
  const c=C(),counts=[c.words.length,c.coreCount,c.words.length-c.coreCount]
- const split=c.readingCount!=null
- if(split)counts.push(c.readingCount,c.coreCount-c.readingCount)
- const choices=(split?[0,1,3,4,2]:[0,1,2]).map(i=>`<button data-do="wordScope:${i}" aria-label="${wordGroups[i]}" aria-pressed="${i===wordScope}">${split?wordGroups[i].slice(0,2):wordGroups[i]} <span>${counts[i]}</span></button>`).join('')
- return `<div class="scene wordBar${split?' split':''}"><div class="sections" role="group" aria-label="单词范围">${choices}</div>${btn('extraPage',icon('words',15)+'补充词原表','sourceLink','查看补充单词表 · 教材第 '+(c.extraPage-(volume?21:9))+' 页')}</div>`
+ const choices=wordGroups.map((label,i)=>`<button data-do="wordScope:${i}" aria-label="${label}" aria-pressed="${i===wordScope}">${label} <span>${counts[i]}</span></button>`).join('')
+ return `<div class="scene wordBar"><div class="sections" role="group" aria-label="单词范围">${choices}</div>${btn('extraPage',icon('words',15)+'补充词原表','sourceLink','查看补充单词表 · 教材第 '+(c.extraPage-(volume?21:9))+' 页')}</div>`
+}
+const accentNumber=n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))
+const typeText=w=>w[3]+(w[7]?.supplement?'（补充）':'')
+function accentButton(w,i){
+ const label=w[2]==='-'?'—':Array.from(w[2],accentNumber).join('')
+ return btn('accent:'+i,label+(w[7]?.inferredAccent?'<small>补充</small>':''),'accent',w[0]+' · 声调与发音 '+label)
+}
+// Small kana combine with the preceding sound. A long vowel, っ or ん occupies a beat.
+function pitchRow(reading,accent,src){
+ const beats=reading.replace('う～ん','うーん').replace(/[～・、？]/g,'').match(/[ぁ-ヺー][ゃゅょぁぃぅぇぉャュョァィゥェォ]?/g)||[]
+ const down=Number(accent)
+ const marks=accent==='-'?'':beats.map((b,i)=>{
+  const high=down===1?i===0:i>0&&(!down||i<down)
+  return `<span class="${high?'up':''}${i+1===down?' fall':''}" lang="ja">${b}</span>`
+ }).join('')
+ const note=accent==='-'?'教材未标声调':accentNumber(accent)+' '+(down===0?'平板型 · 词内不降调':(down===beats.length?'尾高型':down===1?'头高型':'中高型')+' · 第 '+down+' 拍后下降')
+ return `<div class="pitchRow"><div><div class="beats">${marks||reading}</div><small>${note}</small></div>${btn('sample:'+src,icon('audio',17)+'试听','outline','试听 '+reading+' '+note)}</div>`
+}
+function wordPitch(i){
+ stop()
+ const w=C().words[i],readings=(w[1]||w[0]).split('／'),meta=w[7]||{}
+ const rows=[w[5],...(meta.otherAudio||[])].map((src,j)=>pitchRow(readings[j]||readings[0],w[2][j]||w[2][0],src)).join('')
+ const info=meta.inferredAccent?'本词声调为补充标注。':w[2]==='-'?'':w[2].length>1?'列表默认播放第一种声调。':readings.length>1?'列表默认播放第一种读音。':''
+ modal('声调与发音',`<h2 lang="ja">${w[0]}</h2>${rows}<p>${info}${w[2]==='-'?'本条保留原合成朗读。':'横线表示每拍的相对高低，竖线标出降调位置。'}音频为合成示范，实际读法会随语境变化。</p>${btn('wordPage:'+w[6],icon('words',16)+'查看教材原页','sourceLink')}`,'pitchPanel')
 }
 function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
@@ -136,10 +159,10 @@ function tools(){
 function words(){
  let list=rows()
  return wordBar()+tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>词义（中文）</span><span>操作</span></div>`+list.map(({i,w,key,extra},j)=>{
- let [word,kana,accent,labels,zh,,pdfPage]=w
+ let [word,kana,,,zh]=w
  const source=wordSource(C(),i)
  const divider=wordScope<2&&source!==1&&(!j||wordSource(C(),list[j-1].i)!==source)?'<div class="divider">'+wordGroups[source]+'</div>':''
- return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:source===4?C().readingCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="definition">${wordTypes(labels,pdfPage)}<div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div></div><div class="actions">${star(key)+know(key)}</div></div>`
+ return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span>${accentButton(w,i)}<div class="definition">${wordTypes(w)}<div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div></div><div class="actions">${star(key)+know(key)}</div></div>`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
 function sections(){
@@ -288,21 +311,21 @@ function promptWord(w){
 function setupQuestion(){
  if(!deck[idx])return
  const w=deck[idx].w
- const pool=C().words.filter(x=>x[0]!==w[0]&&x[5]!==w[5]&&x[4]!==w[4])
+ const pool=C().words.filter(x=>x[0]!==w[0]&&x[5]!==w[5]&&(x[1]||x[0])!==(w[1]||w[0])&&x[4]!==w[4])
  const scoped=practiceScope>=4?C().words.filter((w,i)=>inGroup(C(),i,practiceScope-3)):null
  const choices=shuffle(pool)
  const preferred=scoped?choices.filter(x=>scoped.includes(x)):[]
  const wrong=[...new Set([...preferred,...choices].map(x=>x[4]))].slice(0,3)
  quiz.options=shuffle([...wrong,deck[idx].w[4]]);quiz.choice=-1
 }
-const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题',...wordGroups.slice(1,volume>=2?5:3)],practiceScope,'','','练习范围')
+const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题',...wordGroups.slice(1)],practiceScope,'','','练习范围')
 const blank=()=>`<div class="tools">${scope()}</div><div class="empty">这个范围里暂时没有单词。${btn('practiceReset','练习本课全部','outline')}</div>`
 function flash(){
  if(!deck.length)return blank()
  let {w,key}=deck[idx]
  return `<div class="tools">${scope()}${btn('shuffle',icon('loop',16)+'洗牌')}<div class="spacer"></div>${idx+1} / ${deck.length}</div>
  <div class="practice"><div class="flash"><div class="flashops">${star(key)+ib('listen','audio','朗读','speak',22)}</div>
- ${btn('flip',`<strong lang="ja">${promptWord(w)}</strong>${face?`<span>${w[1]||w[0]} · ${w[3]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
+ ${btn('flip',`<strong lang="ja">${promptWord(w)}</strong>${face?`<span>${w[1]||w[0]} · ${typeText(w)}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
  <div class="cardfoot">${ib('back','left','上一张')+btn('review','再学一次','outline')+btn('master',icon('check',17)+'已掌握','primary')+ib('forward','right','下一张')}</div></div>`
 }
 function test(){
@@ -368,7 +391,7 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(){
  modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+ <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
 }
 function search(){
  modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
@@ -384,7 +407,7 @@ function hits(){
  if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
  if(v>=2&&norm(c.scene).includes(q))add(1,'会话 · '+c.scene,'t'+c.text.findIndex(t=>t[0]!=='课文'))
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
- let txt=t===0?o.slice(0,2).join(' ')+'　'+o[3]+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
+ let txt=t===0?o.slice(0,2).join(' ')+'　'+typeText(o)+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
  if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
  }))
  }
@@ -393,7 +416,7 @@ function hits(){
 function favorites(){
  favList=all.filter(o=>has('favs',o.key))
  let scroll=$('.modalbody')?.scrollTop||0
- modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+w[3]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
+ modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+typeText(w)+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
  $('.modalbody').scrollTop=scroll
 }
 function stats(){
@@ -428,6 +451,8 @@ document.addEventListener('click',e=>{
  switch(a){
  case 'volume':if(i!==volume)switchBook(i);return
  case 'wordScope':stop();wordScope=i;return body()
+ case 'accent':return wordPitch(i)
+ case 'sample':return one('',x)
  case 'wordPage':stop();return pages(i)
  case 'extraPage':stop();return pages(C().extraPage)
  case 'passage':stop();passage=i;return body()
