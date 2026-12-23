@@ -36,7 +36,7 @@ function loadJSON(k){
  try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 }
 function newState(){
- return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],speed:1,gap:.65,mode:0,large:false,hide:false,hideKana:false}
+ return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],work:{},speed:1,gap:.65,mode:0,large:false,hide:false,hideKana:false}
 }
 const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
 const prefKeys=['speed','gap','mode','large','hide','hideKana']
@@ -60,7 +60,7 @@ function switchBook(v,id,tab,target){
  go(id??state.id,tab??state.tab,target)
 }
 
-const tabs=['单词','课文','语法','闪卡','测验'],symbols=['words','chat','grammar','cards','quiz'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
+const tabs=['单词','课文','语法','闪卡','测验','练习'],symbols=['words','chat','grammar','cards','quiz','list'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
 const pos={'':'名词',p:'专有名词',d:'代词',a:'副词',n:'な形容词',f:'い形容词',v:'动词',m:'名・动词',j:'助词',e:'常用语',c:'接续词',i:'感叹词',q:'量词',r:'连体词',x:'接尾词',h:'接头词'}
 let expanded=new Set([1,2,3,4]),filter=0,wordScope=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
 const filters=['全部单词','未掌握','已掌握','已收藏','错题']
@@ -95,7 +95,7 @@ function sidebar(){
 function heading(){
  let c=C()
  $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
- $('#tabs').innerHTML=tabs.map((x,i)=>btn('tab:'+i,icon(symbols[i],19)+x+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
+ $('#tabs').innerHTML=[0,1,2,5,3,4].map(i=>btn('tab:'+i,icon(symbols[i],19)+tabs[i]+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
 }
 function choices(act,names,current,cls='',prefix='',label='选项'){
  return `<label class="choice ${cls}">${prefix}${names[current]}${icon('down',14)}<select aria-label="${label}" data-select="${act}">${names.map((m,i)=>`<option value="${i}" ${current===i?'selected':''}>${act==='filter'&&!i?'全部单词':m}</option>`).join('')}</select></label>`
@@ -153,7 +153,7 @@ function render(){
  sidebar();heading();body()
 }
 function body(){
- $('#content').innerHTML=[words,texts,grammar,flash,test][state.tab]()
+ $('#content').innerHTML=[words,texts,grammar,flash,test,worksheet][state.tab]()
  $('#turn').innerHTML=(state.id>0?btn('lesson:'+(state.id-1),icon('left',15)+'上一课'):'')+'<div class="spacer"></div>'+(state.id<15?btn('lesson:'+(state.id+1),'下一课'+icon('right',15)):btn('stats','学习进度'+icon('chart',15)))
  highlight()
 }
@@ -333,14 +333,14 @@ function backup(){
 async function restore(file){
  if(!file)return
  try{
-  if(file.size>200000)throw Error()
+  if(file.size>2500000)throw Error()
   const who=account?.id()
   const d=JSON.parse(await file.text())
   if(who!==account?.id())return
   const list=d.version===1&&d.course==='hiyori-1'?[d]:d.course==='hiyori'&&Array.isArray(d.books)&&((d.version===2&&d.books.length===2)||(d.version===3&&d.books.length===books.length))?d.books:null
   if(!list)throw Error()
   const updates=list.map((r,v)=>{
-   let out={}
+   let out={work:{...cleanWork(r.work),...states[v].work}}
    for(const k of ['favs','done','known','wrong']){
     if(!Array.isArray(r[k])||!r[k].every(x=>k==='done'?Number.isInteger(x)&&!!books[v][x]:bookWords[v].some(o=>o.key===x)))throw Error()
     out[k]=[...new Set([...states[v][k],...r[k]])]
@@ -355,7 +355,7 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(){
  modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+ <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
 }
 function search(){
  modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
@@ -390,6 +390,7 @@ function stats(){
 function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
+ if(x.closest('.worksheet'))return
  if(x.id==='lineSeek'||x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
@@ -425,12 +426,12 @@ document.addEventListener('click',e=>{
  case 'kanaStop':case 'favStop':case 'stop':return stop()
  case 'kanaAll':return start(kana.slice(introId,introId?3:1).flat(2).filter(Boolean).map(k=>[k[0],k[3],true]),0,true)
  case 'kanaPages':stop();return introId?pages(26,[26,37]):pages(12,[12,25])
- case 'lesson':practiceScope=0;return go(i)
+ case 'lesson':practiceScope=0;return go(i,state.tab===5?5:0)
  case 'hit':return go(i,+y,z)
  case 'home':return go(state.id)
  case 'tab':{
  const group=state.tab===0?wordScope:state.tab>=3&&practiceScope>=4?practiceScope-3:0
- practiceScope=i>=3&&group?group+3:0
+ practiceScope=(i===3||i===4)&&group?group+3:0
  go(state.id,i)
  if(i===0&&group){wordScope=group;body()}
  return listenQuestion()
@@ -497,11 +498,156 @@ panel.oncancel=e=>{e.preventDefault();closePanel()}
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closePanel();search();return}
  if(e.key==='Escape'&&!panel.open){document.body.classList.remove('navopen');stop()}
- if(/INPUT|SELECT/.test(e.target.tagName))return
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
  if(panel.open&&panel.className==='reader'&&['ArrowLeft','ArrowRight'].includes(e.key))$('#pageTools button:'+(e.key==='ArrowLeft'?'first-child':'nth-child(3)')).click()
  if(e.code==='Space'&&!overlaySound&&queue.length){e.preventDefault();pause()}
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+
+// Exercise answers are scoped to a book and lesson. Each field syncs independently.
+function cleanWork(raw){
+ const out={}
+ for(const [k,v] of Object.entries(raw||{})){
+  if(/^(?:[0-9]|1[0-5])-(?:src|[wt](?:[0-9]-(?:done|[0-9]{1,2}))?)$/.test(k)&&typeof v==='string'&&v.length<=3000&&v)out[k]=v
+ }
+ return out
+}
+const wbNum=()=>100*(volume+1)+state.id+1
+const wbGet=k=>state.work[state.id+'-'+k]||''
+function wbPut(k,v){
+ const key=state.id+'-'+k
+ if(v)state.work[key]=v
+ else delete state.work[key]
+ save()
+}
+function wbContext(){
+ const d=exerciseData[wbNum()],src=wbGet('src')==='t'?'t':'w',book=src==='t'
+ const groups=book?d.sheet:d.sets
+ const i=groups[+wbGet(src)]&&Number.isInteger(+wbGet(src))?+wbGet(src):0
+ const set=groups[i],prefix=src+i+'-'
+ const values=Array.from({length:book?1:set.count},(_,j)=>wbGet(prefix+j))
+ const pairs=Array.isArray(set.key)
+ const complete=(val)=>pairs?val.length===4:!!val.trim()
+ const filled=values.filter(complete).length
+ const correct=values.filter((v,j)=>v===set.key?.[j]).length
+ return {d,src,book,groups,i,set,prefix,values,pairs,filled,correct}
+}
+const wbPic=(file,dims,alt,lazy=true)=>`<button type="button" class="wbPic" data-wb="zoom" title="点击放大" aria-label="放大${alt}"><img src="exercises/${wbNum()}/${file}.webp" width="${dims[0]}" height="${dims[1]}" alt="${alt}" ${lazy?'loading="lazy"':''}></button>`
+const wbEsc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const wbButton=(act,label,cls='outline',attrs='')=>`<button type="button" class="${cls}" data-wb="${act}" ${attrs}>${label}</button>`
+function wbMark(c,j){
+ const v=c.values[j],key=c.set.key[j]
+ if(c.pairs&&v.length<4)return `<span>${wbEsc(v.padEnd(4,'·').split('').join('　'))}</span>`
+ if(!v)return ''
+ return v===key?'<b>答对了</b>':`<b class="wbError">正确答案　${c.pairs?key.split('').join(' '):key}</b>`
+}
+function wbChoices(c,j){
+ const v=c.values[j]
+ const opts=c.pairs?'abcd':'1234'
+ return opts.split('').map(opt=>{
+  const chosen=c.pairs?v.includes(opt):v===opt
+  return wbButton('pick',opt,'wbOption',`data-val="${opt}" aria-pressed="${chosen}" ${c.pairs&&chosen?'disabled':''}`)
+ }).join('')+wbButton('undo',c.pairs?'撤回':'清除','wbUndo',v?'':'disabled')
+}
+function wbAuto(c){
+ const {i,set,pairs}=c
+ return wbPic('h'+i,set.head,set.title+'题干',false)+(pairs?'<p class="wbNote">按 1 至 4 的顺序依次选择字母，每个字母用一次。</p>':'')+set.items.map((dims,j)=>`
+ <section class="wbItem" data-index="${j}">
+  ${wbPic('q'+i+'-'+j,dims,'第 '+(j+1)+' 题',j>1)}
+  <div class="wbRow"><div class="wbOpts" role="group" aria-label="第 ${j+1} 题">${wbChoices(c,j)}</div>
+  <div class="wbResult" aria-live="polite">${wbMark(c,j)}</div></div>
+ </section>`).join('')
+}
+function wbWritten(c){
+ const {book,i,set,values}=c,num=wbNum()
+ const long=book||/译|连词|改错/.test(set.title)
+ const table=!book&&i===3&&num>=111&&num<=116
+ const date=!book&&num===105&&i===3
+ const hint=book?'按原题编号记录答案或会话笔记。':table?'按左栏、右栏的顺序填写。同一单词的多个变形可写在一起。':'按题号填写，多处空格可用空格分隔。'
+ const picture=book?wbPic('t'+i,set.slice(1),'教材第 '+set[0]+' 页',false):wbPic('q'+i,set.image,set.title,false)
+ return picture+`<div class="wbWritten"><h4>我的作答</h4><p class="wbNote">${hint}</p>
+ <div class="wbFields ${long?'wbLong':''}">${values.map((v,j)=>{
+ const label=book?'第 '+set[0]+' 页':date?j<12?(j+1)+' 月':(j-11)+' 日':!book&&num===102&&i===2?(j+1)+' 人':!book&&num===102&&i===3?'周'+'一二三四五六日几'[j]:j+1
+ const attr=`data-answer="${j}" autocomplete="off" spellcheck="false" maxlength="${book?3000:long?600:150}"`
+ return `<label><span>${label}</span>${long?`<textarea rows="${book?5:2}" ${attr}>${wbEsc(v)}</textarea>`:`<input ${attr} value="${wbEsc(v)}">`}</label>`
+ }).join('')}</div></div>`
+}
+function wbProgress(c){
+ return c.book?(c.filled?'已作答':'可在下方作答'):`已答 ${c.filled} / ${c.values.length}${c.set.key?'　答对 '+c.correct:''}`
+}
+function worksheet(){
+ if(typeof exerciseData==='undefined')return '<p class="wbBody">练习目录加载失败，请刷新重试。</p>'
+ const c=wbContext(),{src,groups,i,set,d,book,prefix}=c
+ const done=j=>!!wbGet(src+j+'-done')
+ const finished=groups.filter((_,j)=>done(j)).length
+ const title=(s,j)=>book?`教材第 ${s[0]} 页`:`${'一二三四五六七八九十'[j]}、${s.title}`
+ const total=groups.length
+ const solutions=book?d.solutions.map((dims,k)=>wbPic('k'+k,dims,'教材练习参考答案 '+(k+1))).join(''):wbPic('a'+i,set.answer,'本题参考答案')
+ return `<section class="worksheet">
+ <div class="wbTop"><div class="wbSwitch">${['配套练习册','教材练习'].map((t,j)=>wbButton('src',t,'',`data-src="${j?'t':'w'}" aria-pressed="${book===!!j}"`)).join('')}</div>
+ <div class="wbDone">已完成 ${finished} / ${total} ${book?'页':'组'}<progress value="${finished}" max="${total}"></progress></div></div>
+ <div class="wbBody"><nav class="wbNav" aria-label="练习导航">
+ ${wbButton('prev',icon('left',17),'outline','aria-label="上一组"'+(!i?' disabled':''))}
+ <label><select aria-label="选择练习">${groups.map((s,j)=>`<option value="${j}" ${i===j?'selected':''}>${title(s,j)}${done(j)?'　✓':''}</option>`).join('')}</select>${icon('down',16)}</label>
+ ${wbButton('next',icon('right',17),'outline','aria-label="下一组"'+(i===total-1?' disabled':''))}
+ </nav>
+ <div class="wbMeta"><span>${book?'教材':`练习册第 ${set.page} 页`} · 点击原题放大</span><strong>${wbProgress(c)}</strong></div>
+ ${set.key?wbAuto(c):wbWritten(c)}
+ <details class="wbKey"><summary>${book?'本课教材练习参考答案':'查看参考答案'}${icon('down',16)}</summary>
+ ${book?'<p class="wbNote">按原书题号核对。部分口语题、开放题原书未列答案。</p>':''}${solutions}</details>
+ <div class="wbFoot"><span>${set.key?'自动判分':'对照答案自评'}</span>
+ ${wbButton('done',icon('done',16)+(done(i)?'已完成':'标记完成'),done(i)?'wbOK outline':'outline',`aria-pressed="${done(i)}"`)}
+ ${i<total-1?wbButton('next',(book?'下一页':'下一组')+icon('right',16),'primary'):wbButton('top','回到顶部','primary')}</div>
+ </div></section>`
+}
+
+function wbMove(k,v){
+ wbPut(k,String(v))
+ body()
+ $('.worksheet').scrollIntoView({block:'start'})
+}
+$('#content').addEventListener('change',e=>{
+ if(e.target.matches('.wbNav select'))wbMove(wbContext().src,e.target.value)
+})
+$('#content').addEventListener('input',e=>{
+ const j=e.target.dataset.answer
+ if(j===undefined)return
+ wbPut(wbContext().prefix+j,e.target.value)
+ $('.wbMeta strong').textContent=wbProgress(wbContext())
+})
+$('#content').addEventListener('click',e=>{
+ const b=e.target.closest('[data-wb]')
+ if(!b)return
+ const c=wbContext(),act=b.dataset.wb
+ if(act==='zoom'){
+  const img=b.querySelector('img')
+  zoom=window.innerWidth<700?1.85:1.1
+  modal(img.alt,`<div id="pageTools">${ib('minus','minus','缩小')}${ib('plus','zoom','放大')}</div><div id="paper"><img src="${img.getAttribute('src')}" alt="${img.alt}" style="width:${zoom*100}%"></div>`,'reader workView')
+  return
+ }
+ if(act==='src')return wbMove('src',b.dataset.src)
+ if(act==='next'||act==='prev')return wbMove(c.src,c.i+(act==='next'?1:-1))
+ if(act==='top')return $('.worksheet').scrollIntoView()
+ if(act==='done'){
+  const k=c.prefix+'done',done=!wbGet(k)
+  wbPut(k,done?'1':'')
+  const t=document.createElement('template')
+  t.innerHTML=worksheet()
+  for(const selector of ['.wbDone','.wbNav','.wbFoot'])$(selector).replaceWith(t.content.querySelector(selector))
+  $('.wbFoot [data-wb="done"]').focus({preventScroll:true})
+  return
+ }
+ const row=b.closest('.wbItem'),j=+row.dataset.index,v=c.values[j]
+ const next=act==='undo'?v.slice(0,-1):c.pairs?v+b.dataset.val:b.dataset.val
+ wbPut(c.prefix+j,next)
+ const after=wbContext()
+ row.querySelector('.wbOpts').innerHTML=wbChoices(after,j)
+ row.querySelector('.wbResult').innerHTML=wbMark(after,j)
+ $('.wbMeta strong').textContent=wbProgress(after)
+ if(e.detail===0)row.querySelector('button.wbOption:not(:disabled),.wbUndo:not(:disabled)')?.focus({preventScroll:true})
+})
+
+
 expanded.add(uid());resetPractice();render()
 if(state.id>3)$('#catalog').scrollTop=$('.selected').offsetTop-120
 

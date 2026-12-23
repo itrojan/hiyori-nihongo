@@ -13,7 +13,8 @@ const pack=(bs=states,v=volume)=>{
  const out={volume:v}
  for(const k of prefKeys)out[k]=bs[v][k]
  bs.forEach((s,i)=>{
-  out[i+'.place']=s.id*5+s.tab
+  out[i+'.place']=s.tab===5?80+s.id:s.id*5+s.tab
+  for(const [key,val] of Object.entries(s.work))out[i+'.work.'+key]=val
   for(const k of types)for(const n of s[k])out[i+'.'+k+'.'+n]=true
  })
  return out
@@ -23,6 +24,9 @@ function unpack(d){
  const bs=books.map((book,i)=>{
   const s=newState(), place=d[i+'.place']
   if(Number.isInteger(place)&&place>=0&&place<book.length*5){s.id=Math.floor(place/5);s.tab=place%5}
+  else if(Number.isInteger(place)&&place>=80&&place<80+book.length){s.id=place-80;s.tab=5}
+  const prefix=i+'.work.'
+  s.work=cleanWork(Object.fromEntries(Object.entries(d).filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k.slice(prefix.length),v])))
   for(const k of types){
    const choices=k==='done'?book.map((_,j)=>j):bookWords[i].map(o=>o.key)
    s[k]=choices.filter(key=>d[i+'.'+k+'.'+key]===true)
@@ -114,7 +118,10 @@ async function exchange(me){
  const result=unpack({...latest.data,...latest.pending})
  const different=hasKeys(delta(shadow,pack(result.books,result.v)))
  // Do not interrupt an active exercise or audio playback with a remote lesson jump.
- if(different&&(queue.length||panel.open&&panel.className!=='accountPanel'||state.tab>=3&&!(panel.open&&panel.className==='accountPanel'))){
+ const doingWork=state.tab===5&&(document.activeElement?.closest('.worksheet')||$('.wbKey[open]'))
+ const practicing=state.tab===3||state.tab===4||doingWork
+ const accountOpen=panel.open&&panel.className==='accountPanel'
+ if(different&&(queue.length||!accountOpen&&(panel.open||practicing))){
   needsRefresh=true
  }else{display(result);needsRefresh=false}
  status=hasKeys(latest.pending)?'待同步':needsRefresh?'有新进度，点立即同步查看':'已同步'
@@ -164,10 +171,10 @@ function loginForm(create=false){
 }
 function myPage(){
  const g=guest(), stats=totals(g.books)
- const hasGuest=stats.some(Boolean)||g.v||g.books.some(b=>b.id||b.tab)
+ const hasGuest=stats.some(Boolean)||g.v||g.books.some(b=>b.id||b.tab||hasKeys(b.work))
  modal('我的账号',`<div class="who"><span>${icon('person',24)}</span><div><b id="whoName"></b><div role="status" id="syncStatus"></div></div>
  <button class="outline" data-account="sync" id="syncNow">立即同步</button></div>
- <div id="myTotals"></div><p>四册进度、当前课次和学习设置自动同步。共用设备请在学完后退出账号。</p>
+ <div id="myTotals"></div><p>四册进度、练习作答、当前课次和学习设置自动同步。共用设备请在学完后退出账号。</p>
  ${hasGuest?`<div class="mergeBox"><b>本机游客记录</b><p>收藏 ${stats[0]} 词 · 掌握 ${stats[1]} 词 · 学完 ${stats[3]} 课</p>
  <button data-account="merge" class="outline">合并游客进度</button></div>`:''}
  <div id="accountNote" role="alert"></div>
@@ -237,14 +244,17 @@ document.addEventListener('click',async e=>{
  case 'password':
   modal('修改密码',`<form id="passwordForm"><label>新密码<input type="password" name="password" required minlength="8" maxlength="64" autocomplete="new-password"></label><label>确认新密码<input type="password" name="again" required autocomplete="new-password"></label><div id="accountNote" role="alert"></div><button class="primary" type="submit">保存新密码</button></form>`,'accountPanel');break
  case 'merge':
-  modal('合并游客进度',`<p>确认这些记录是你的吗？四册的收藏、已掌握、错题和已学完课程将合并到当前账号。本机游客记录将保留。</p>
+  modal('合并游客进度',`<p>确认这些记录是你的吗？四册的收藏、已掌握、错题、已学完课程和练习作答将合并到当前账号。同题保留账号已有的答案。本机游客记录将保留。</p>
   <div class="inline"><button class="primary" data-account="mergeYes">确认合并</button><button class="outline" data-account="back">取消</button></div>`,'accountPanel');break
  case 'back':myPage();break
  case 'mergeYes':{
   const g=guest()
-  const blank=totals(states).every(n=>!n)&&!volume&&states.every(b=>!b.id&&!b.tab)
+  const blank=totals(states).every(n=>!n)&&!volume&&states.every(b=>!b.id&&!b.tab&&!hasKeys(b.work))
   if(blank){const prev=shadow;display(g,true);shadow=prev}
-  else for(const [i,s] of states.entries())for(const k of types)s[k]=[...new Set([...s[k],...g.books[i][k]])]
+  else for(const [i,s] of states.entries()){
+   for(const k of types)s[k]=[...new Set([...s[k],...g.books[i][k]])]
+   s.work={...cleanWork(g.books[i].work),...s.work}
+  }
   save();render();myPage();await sync();break
  }
  case 'leaveLocal':{
