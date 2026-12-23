@@ -308,7 +308,7 @@ auth.onAuthStateChange((event,session)=>{
  if(event==='INITIAL_SESSION'&&user&&typeof entryBook!=='undefined'){
   const v=[1,2,3,4].includes(entryBook)?entryBook-1:volume
   const next=states[v]
-  next.work[next.id+'-src']='w'
+  next.work[next.id+'-src']=typeof entrySource==='undefined'?'w':entrySource
   switchBook(v,next.id,5)
  }
 })

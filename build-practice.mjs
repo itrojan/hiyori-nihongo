@@ -2,7 +2,7 @@
 import {readFileSync, writeFileSync} from 'node:fs'
 const read = name => readFileSync(new URL(name,import.meta.url),'utf8')
 const html = read('index.html')
-  .replace('<title>日和日语','<title>配套练习 · 日和日语')
+  .replace('<title>日和日语','<title>随课练习 · 日和日语')
   .replace(/<link rel="stylesheet" href="style.css[^"]*">/,()=>'<style>'+read('style.css')+'</style>')
   .replace(/<script src="([^"?]+\.js)\?[^"]+"><\/script>/g,(_,file)=>{
     let source=read(file)
@@ -12,7 +12,7 @@ const html = read('index.html')
     if(file==='app.js'){
       const init='expanded.add(uid());resetPractice();render()\nif(state.id'
       if(!source.includes(init))throw Error('Missing application entry point')
-      source=source.replace(init,"const entryBook=Number(new URLSearchParams(location.search).get('book'));volume=[1,2,3,4].includes(entryBook)?entryBook-1:volume;course=books[volume];all=bookWords[volume];state=states[volume];state.tab=5;state.work[state.id+'-src']='w'\n"+init)
+      source=source.replace(init,"const entrySource=new URLSearchParams(location.search).get('src')==='t'?'t':'w';const entryBook=Number(new URLSearchParams(location.search).get('book'));volume=[1,2,3,4].includes(entryBook)?entryBook-1:volume;course=books[volume];all=bookWords[volume];state=states[volume];state.tab=5;state.work[state.id+'-src']=entrySource\n"+init)
     }
     return '<script>\n'+source+'\n</script>'
   })

@@ -624,3 +624,36 @@ body:has(#lineSeek) main{padding-bottom:165px}
 .ppOpt:disabled{opacity:.55;cursor:default}
 .ppFeedback>div{min-width:0}
 @media(max-width:640px){.ppPairs{font-size:15px}.ppPairLine{padding:5px 7px}.ppSlot{min-width:1.4em}}
+
+/* Textbook prompts, sentence examples and passage gaps */
+.tbPractice .ppStage,.tbPractice .ppLine>span,.tbPractice .ppOpt>span{min-width:0}
+.tbPractice .ppOpt>span,.tbAnswer,.tbNoteText,.tbSample div{white-space:pre-line;overflow-wrap:anywhere}
+.tbPractice .ppInfo span:last-child{text-align:right;font-size:13px}
+.tbSample{padding:13px 16px;background:#f4f8f4;border-left:3px solid #76ae94;border-radius:0 10px 10px 0;margin:16px 0;color:#355b4d}
+.tbSample>b{display:block;font-size:13px;color:var(--green);margin-bottom:6px}
+.tbSample div{font:16px/1.75 var(--jp)}
+.tbSample+.ppStem{margin:18px 0 21px}
+.tbArrow{color:#368061;font-weight:700}
+.tbFacts{margin-top:10px;border-top:1px solid #d7e7dd;padding-top:8px}
+.tbFacts summary{font-size:14px;cursor:pointer}
+.tbFacts div{margin-top:6px;font-size:14px}
+.tbPractice .tbPassage{font:17px/2.25 var(--jp);margin:16px 0 22px}
+.tbGap{display:inline-block;min-width:2.5em;color:#4f7867;background:#edf5f0;padding:1px 5px;font:inherit;line-height:1.65;margin:0 2px;border-bottom:2px solid #98bfad;border-radius:5px}
+.tbGap.currentGap{background:#fff0de;color:#914821;border-color:#ce733b;font-weight:700}
+.tbGenerated{display:block;font:12px/1.7 system-ui;color:#597264;margin-top:6px}
+.tbNotes{width:100%;font-size:13px;color:var(--green);padding:8px}
+.tbPages{display:flex;gap:2px;flex-wrap:wrap;justify-content:center}
+.tbPages button{padding:5px;min-width:30px;border-radius:6px;font-size:13px}
+.tbPages [aria-pressed=true]{background:var(--green);color:white}
+.tbPractice .ppOpt b{align-self:flex-start}
+.tbPractice .ppOpt svg{flex-shrink:0}
+.tbPractice .ppWord{font-size:clamp(22px,3vw,32px)}
+@media(max-width:640px){
+ .tbSample{padding:10px 12px}.tbSample div{font-size:15px}
+ .tbPractice .tbPassage{font-size:16px;line-height:2.1}
+ .tbPractice .ppInfo span:last-child{font-size:12px}
+ .tbPractice .ppStem:not(.ppWord,.tbPassage){font-size:18px}
+ .tbPractice .ppActions{gap:4px}
+ .tbPractice .ppActions button{padding:0 7px}
+ .workView #pageTools:has(.tbPages){gap:3px;flex-wrap:wrap}
+}
