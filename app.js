@@ -149,7 +149,7 @@ function wordPitch(i){
  const w=C().words[i],readings=(w[1]||w[0]).split('／'),meta=w[7]||{}
  const rows=[w[5],...(meta.otherAudio||[])].map((src,j)=>pitchRow(readings[j]||readings[0],w[2][j]||w[2][0],src)).join('')
  const info=meta.inferredAccent?'本词声调为补充标注。':w[2]==='-'?'':w[2].length>1?'列表默认播放第一种声调。':readings.length>1?'列表默认播放第一种读音。':''
- modal('声调与发音',`<h2 lang="ja">${w[0]}</h2>${rows}<p>${info}${w[2]==='-'?'本条保留原合成朗读。':'横线表示每拍的相对高低，竖线标出降调位置。'}音频为合成示范，实际读法会随语境变化。</p>${btn('wordPage:'+w[6],icon('words',16)+'查看教材原页','sourceLink')}`,'pitchPanel')
+ modal('声调与发音',`<h2 lang="ja">${w[0]}</h2>${rows}<p>${info}${w[2]==='-'?'本条未标注单一调型。':'横线表示每拍的相对高低，竖线标出降调位置。'}音频为合成示范，实际读法会随语境变化。</p>${btn('wordPage:'+w[6],icon('words',16)+'查看教材原页','sourceLink')}`,'pitchPanel')
 }
 function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
