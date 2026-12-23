@@ -29,8 +29,9 @@ const paths={
 function icon(n,size=18,solid=false){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid||['play','pause'].includes(n)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]}"/></svg>`}
 const btn=(act,html,cls='',label='')=>`<button type="button" data-do="${act}" class="${cls}" ${label?'title="'+label+'" aria-label="'+label+'"':''}>${html}</button>`
 const ib=(act,n,label,cls='',sz=18)=>btn(act,icon(n,sz),'ib '+cls,label)
-const books=[firstBook,secondBook],titles=['第一册','第二册']
-const keys=['hiyori.lesson.v1','hiyori.lesson.book2.v1']
+const books=[firstBook,secondBook,thirdBook,fourthBook],titles=['第一册','第二册','第三册','第四册']
+const keys=['hiyori.lesson.v1','hiyori.lesson.book2.v1','hiyori.lesson.book3.v1','hiyori.lesson.book4.v1']
+const validVolume=v=>Number.isInteger(v)&&books[v]?v:0
 function loadJSON(k){
  try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 }
@@ -39,12 +40,12 @@ function newState(){
 }
 const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
 const prefKeys=['speed','gap','mode','large','hide','hideKana']
-let volume=loadJSON('hiyori.current')===1?1:0
+let volume=validVolume(loadJSON('hiyori.current'))
 const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,extra:i>=c.coreCount,key:l+'-'+i}))))
 let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
 let account=null
 function save(){
- for(const k of prefKeys)states[1-volume][k]=state[k]
+ for(const b of states)for(const k of prefKeys)b[k]=state[k]
  if(account?.save())return
  try{
   keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(states[i])))
@@ -71,9 +72,9 @@ function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clea
 function renderHeader(){
  document.title='日和日语 · 新编日语教程 '+titles[volume]+' · '+C().zh
  document.body.dataset.volume=volume
- $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')
+ $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')+choices('volume',titles,volume,'bookChoice','','切换教材')
  $('#menu').innerHTML=icon('menu',23)
- $('#headtools').innerHTML=btn('search',icon('search')+'<span>搜索单词、课文…</span><kbd>⌘ K</kbd>','search','搜索两册')+btn('favorites',icon('star',19)+'<span>我的收藏</span>','favorites','我的收藏')+ib('settings','gear','学习设置','',21)+btn('account',icon('person',18)+'<span>登录</span>','accountBtn','登录与学习账号')
+ $('#headtools').innerHTML=btn('search',icon('search')+'<span>搜索单词、课文…</span><kbd>⌘ K</kbd>','search','搜索四册')+btn('favorites',icon('star',19)+'<span>我的收藏</span>','favorites','我的收藏')+ib('settings','gear','学习设置','',21)+btn('account',icon('person',18)+'<span>登录</span>','accountBtn','登录与学习账号')
  account?.paint()
  $('#sideTitle').innerHTML='<b>课程目录</b>'+ib('expand',expanded.size?'up':'down',expanded.size?'全部收起':'全部展开','',17)
  document.body.classList.toggle('large',state.large)
@@ -81,7 +82,7 @@ function renderHeader(){
 function sidebar(){
  renderHeader()
  $('#catalog').innerHTML=unit.map((name,u)=>{
- if(volume===1&&u===0)return ''
+ if(volume>0&&u===0)return ''
  let open=expanded.has(u)
  let items=u?course.slice((u-1)*4,u*4).map((c,j)=>{
  let i=(u-1)*4+j
@@ -104,13 +105,17 @@ const speed=()=>choices('speed',rates.map(x=>x===1?'1.0×':x+'×'),rates.indexOf
 const mode=()=>choices('mode',modes,state.mode,'mode',icon(state.mode===0?'order':'loop',17),'播放顺序')
 const star=k=>btn('fav:'+k,icon('star',19,has('favs',k)),'ib fav '+(has('favs',k)?'gold':''),has('favs',k)?'取消收藏':'收藏')
 const know=k=>ib('know:'+k,'done',has('known',k)?'取消掌握':'标记掌握',has('known',k)?'green known':'known',19)
-const wordGroups=['全部','课内单词','补充单词']
+const wordGroups=['全部','课内单词','补充单词','短文单词','会话单词']
+const wordSource=(c,i)=>i>=c.coreCount?2:c.readingCount==null?1:i<c.readingCount?3:4
+const inGroup=(c,i,group)=>!group||(group===1?i<c.coreCount:wordSource(c,i)===group)
 function wordBar(){
  const c=C(),counts=[c.words.length,c.coreCount,c.words.length-c.coreCount]
- const choices=wordGroups.map((name,i)=>`<button data-do="wordScope:${i}" aria-pressed="${i===wordScope}">${name} <span>${counts[i]}</span></button>`).join('')
- return `<div class="scene wordBar"><div class="sections" role="group" aria-label="单词范围">${choices}</div>${btn('extraPage',icon('words',15)+'补充词原表','sourceLink','查看补充单词表 · 教材第 '+(c.extraPage-(volume?21:9))+' 页')}</div>`
+ const split=c.readingCount!=null
+ if(split)counts.push(c.readingCount,c.coreCount-c.readingCount)
+ const choices=(split?[0,1,3,4,2]:[0,1,2]).map(i=>`<button data-do="wordScope:${i}" aria-label="${wordGroups[i]}" aria-pressed="${i===wordScope}">${split?wordGroups[i].slice(0,2):wordGroups[i]} <span>${counts[i]}</span></button>`).join('')
+ return `<div class="scene wordBar${split?' split':''}"><div class="sections" role="group" aria-label="单词范围">${choices}</div>${btn('extraPage',icon('words',15)+'补充词原表','sourceLink','查看补充单词表 · 教材第 '+(c.extraPage-(volume?21:9))+' 页')}</div>`
 }
-function rows(){return all.filter(o=>o.l===state.id&&(!wordScope||o.extra===(wordScope===2))&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
+function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
 function tools(){
  return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
@@ -119,22 +124,26 @@ function words(){
  let list=rows()
  return wordBar()+tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>中文释义</span><span>操作</span></div>`+list.map(({i,w,key,extra},j)=>{
  let [word,kana,accent,cat,zh]=w
- const divider=!wordScope&&extra&&(!j||!list[j-1].extra)?'<div class="divider">补充单词</div>':''
- return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(extra?i-C().coreCount+1:i+1)}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
+ const source=wordSource(C(),i)
+ const divider=wordScope<2&&source!==1&&(!j||wordSource(C(),list[j-1].i)!==source)?'<div class="divider">'+wordGroups[source]+'</div>':''
+ return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:source===4?C().readingCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
 function sections(){
  return C().text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
 }
+function readingPage(){return volume>=2?(passage===2?C().dialogPage:C().pages[0]):C().pages[0]+1}
 function texts(){
  const current=sections()
- const note=volume&&state.id===2?'<div class="contextNote">本课反映教材编写时的社会背景，文中年龄和制度表述仅供语言学习。</div>':''
+ const note=volume===3&&state.id===12&&passage!==2?'<div class="contextNote">短文为教材作者的观点，仅供语言学习，不作为医疗建议。</div>':
+ volume===2&&state.id===2&&passage!==2?btn('survey',icon('book',15)+'幸福度调查问卷 · 教材第 35 页','survey'):
+ volume===1&&state.id===2?'<div class="contextNote">本课反映教材编写时的社会背景，文中年龄和制度表述仅供语言学习。</div>':''
  const title=volume?`<div class="sections" role="group" aria-label="课文播放范围">${['全部','短文','会话'].map((v,i)=>`<button data-do="passage:${i}" aria-pressed="${i===passage}">${v}</button>`).join('')}</div>`:icon('chat',17)+C().scene
- const pg=C().pages[0]-(volume?20:8)
+ const pg=readingPage()-(volume?21:9)
  const heading=`<div class="scene">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small></div>`
  return tools()+heading+note+current.map(({row:[name,ja,zh],num},i)=>{
- const start=volume&&i>0&&name!=='课文'&&current[i-1].row[0]==='课文'
- return (start?'<div class="divider">会话</div>':'')+`<article class="line" data-track="${i}" id="t${num}">${speak(i)}<b>${name==='课文'?'短文 '+pad(num+1):name}</b><div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
+ const start=volume&&name!=='课文'&&(i?current[i-1].row[0]==='课文':volume>=2)
+ return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line" data-track="${i}" id="t${num}">${speak(i)}<b>${name==='课文'?'短文 '+pad(num+1):name}</b><div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
  }).join('')
 }
 function grammar(){
@@ -150,7 +159,9 @@ function body(){
 }
 function go(id,tab=0,target=''){
  closePanel();stop();state.id=id;state.tab=tab;filter=0;passage=0
- wordScope=target.startsWith('w')&&Number(target.slice(1))>=C().coreCount?2:0
+ wordScope=target.startsWith('w')?wordSource(C(),Number(target.slice(1))):0
+ if(wordScope===1)wordScope=0
+ if(target.startsWith('t')&&volume>=2)passage=C().text[Number(target.slice(1))][0]==='课文'?1:2
  expanded.add(uid());document.body.classList.remove('navopen')
  save();resetPractice();render()
  window.scrollTo(0,0)
@@ -176,10 +187,35 @@ function stop(){
  clearKana()
  generation++;clearTimeout(waitId);waitId=0;audio.pause();audio.onended=null;playing=false;queue=[];overlaySound=false;$('#player').hidden=true;highlight()
 }
+function updateSeek(){
+ const input=$('#lineSeek')
+ if(!input||!Number.isFinite(audio.duration)||audio.duration<=0)return
+ const clock=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
+ input.max=audio.duration
+ input.value=audio.currentTime
+ const text=clock(audio.currentTime)+' / '+clock(audio.duration)
+ input.setAttribute('aria-valuetext',text)
+ $('#lineTime').textContent=text
+}
+audio.addEventListener('timeupdate',updateSeek)
+audio.addEventListener('loadedmetadata',updateSeek)
+$('#player').addEventListener('input',e=>{
+ if(e.target.id!=='lineSeek'||!Number.isFinite(audio.duration))return
+ const waiting=!!waitId
+ if(waiting){clearTimeout(waitId);waitId=0}
+ audio.currentTime=Math.min(e.target.valueAsNumber,Math.max(0,audio.duration-.04))
+ if(waiting&&playing)resume(generation)
+ updateSeek()
+})
+
 function updatePlayer(){
  if(!queue.length||overlaySound)return
  $('#player').hidden=false
  $('#player').innerHTML=`<div class="now"><strong lang="ja">${queue[at][0]}</strong><small>${pad(at+1)} / ${pad(queue.length)}</small></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${mode()+speed()+ib('stop','close','停止播放')}</div>`
+ if(state.tab===1&&queue[at].length===2){
+  $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
+  updateSeek()
+ }
 }
 function start(q,i=0,multi=false,silent=false){
  if(!q.length)return toast('当前没有可播放的内容')
@@ -199,7 +235,7 @@ function playNow(){
  }
  if(series&&queue[at].length===2){
  let el=$('[data-track="'+at+'"]'),rect=el?.getBoundingClientRect()
- if(rect&&(rect.top<85||rect.bottom>innerHeight-100))el.scrollIntoView({block:'center',behavior:'smooth'})
+ if(rect&&(rect.top<85||rect.bottom>innerHeight-142))el.scrollIntoView({block:'center',behavior:'smooth'})
  }
  audio.onended=()=>{
  if(id!==generation)return
@@ -227,7 +263,7 @@ const shuffle=a=>{let b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.flo
 let practiceScope=0,listen=false
 function resetPractice(){
  idx=0;face=false
- let subset=all.filter(o=>o.l===state.id&&[true,has('favs',o.key),!has('known',o.key),has('wrong',o.key),!o.extra,o.extra][practiceScope])
+ let subset=all.filter(o=>o.l===state.id&&(practiceScope>=4?inGroup(C(),o.i,practiceScope-3):[true,has('favs',o.key),!has('known',o.key),has('wrong',o.key)][practiceScope]))
  deck=state.tab===4?shuffle(subset).slice(0,10):subset
  quiz={score:0,choice:-1,missed:[]}
  setupQuestion()
@@ -240,13 +276,13 @@ function setupQuestion(){
  if(!deck[idx])return
  const w=deck[idx].w
  const pool=C().words.filter(x=>x[0]!==w[0]&&x[5]!==w[5]&&x[4]!==w[4])
- const scoped=practiceScope===4?C().words.slice(0,C().coreCount):practiceScope===5?C().words.slice(C().coreCount):null
+ const scoped=practiceScope>=4?C().words.filter((w,i)=>inGroup(C(),i,practiceScope-3)):null
  const choices=shuffle(pool)
  const preferred=scoped?choices.filter(x=>scoped.includes(x)):[]
  const wrong=[...new Set([...preferred,...choices].map(x=>x[4]))].slice(0,3)
  quiz.options=shuffle([...wrong,deck[idx].w[4]]);quiz.choice=-1
 }
-const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题',...wordGroups.slice(1)],practiceScope,'','','练习范围')
+const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题',...wordGroups.slice(1,volume>=2?5:3)],practiceScope,'','','练习范围')
 const blank=()=>`<div class="tools">${scope()}</div><div class="empty">这个范围里暂时没有单词。${btn('practiceReset','练习本课全部','outline')}</div>`
 function flash(){
  if(!deck.length)return blank()
@@ -280,7 +316,7 @@ function pages(p,ends=C().pages){
 }
 function showPage(){
  $('#pageTools').innerHTML=ib('pgPrev','left','上一页')+choices('pg',Array.from({length:range[1]-range[0]+1},(_,i)=>'第 '+(range[0]+i-(volume?21:9))+' 页'),page-range[0],'','','教材页码')+ib('pgNext','right','下一页')+ib('minus','minus','缩小')+ib('plus','zoom','放大')
- $('#paper').innerHTML=`<img style="width:${zoom*100}%" src="pages${volume?2:''}/${page}.webp" alt="教材第 ${page-(volume?21:9)} 页">`
+ $('#paper').innerHTML=`<img style="width:${zoom*100}%" src="pages${volume?volume+1:''}/${page}.webp" alt="教材第 ${page-(volume?21:9)} 页">`
  $('#paper').scrollTop=0
 }
 function intro(id){
@@ -290,7 +326,7 @@ function intro(id){
 }
 function backup(){
  const a=document.createElement('a')
- const file=new Blob([JSON.stringify({version:2,course:'hiyori',books:states})],{type:'application/json'})
+ const file=new Blob([JSON.stringify({version:3,course:'hiyori',books:states})],{type:'application/json'})
  a.href=URL.createObjectURL(file);a.download='日和日语-学习进度.json'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
@@ -301,7 +337,7 @@ async function restore(file){
   const who=account?.id()
   const d=JSON.parse(await file.text())
   if(who!==account?.id())return
-  const list=d.version===1&&d.course==='hiyori-1'?[d]:d.version===2&&d.course==='hiyori'&&Array.isArray(d.books)&&d.books.length===2?d.books:null
+  const list=d.version===1&&d.course==='hiyori-1'?[d]:d.course==='hiyori'&&Array.isArray(d.books)&&((d.version===2&&d.books.length===2)||(d.version===3&&d.books.length===books.length))?d.books:null
   if(!list)throw Error()
   const updates=list.map((r,v)=>{
    let out={}
@@ -319,20 +355,21 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(){
  modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含两册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+ <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
 }
 function search(){
- modal('搜索两册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
+ modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
  $('#query').focus();$('#query').oninput=hits;hits()
 }
 function hits(){
  const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
  let q=norm($('#query').value)
- if(!q){$('#hits').innerHTML='<p>可以搜索两册共 32 课的课名、单词、课文、语法和例句。</p>';return}
+ if(!q){$('#hits').innerHTML='<p>可以搜索四册共 64 课的课名、单词、课文、语法和例句。</p>';return}
  let results=[]
- for(const v of [volume,1-volume])for(let [i,c] of books[v].entries()){
- const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[Number(target.slice(1))>=c.coreCount?2:1]:tabs[t]):'课名')+'</small>'+txt,'hit'))
+ for(const v of [volume,...books.keys()].filter((v,i)=>!i||v!==volume))for(let [i,c] of books[v].entries()){
+ const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[wordSource(c,Number(target.slice(1)))]:tabs[t]):'课名')+'</small>'+txt,'hit'))
  if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
+ if(v>=2&&norm(c.scene).includes(q))add(1,'会话 · '+c.scene,'t'+c.text.findIndex(t=>t[0]!=='课文'))
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
  let txt=t===0?o.slice(0,2).join(' ')+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
  if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
@@ -353,9 +390,10 @@ function stats(){
 function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
- if(x.closest('.accountPanel'))return
+ if(x.id==='lineSeek'||x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
+ if(a==='volume')return switchBook(i)
  if(a==='mode')state.mode=i
  if(a==='speed'){state.speed=rates[i];audio.playbackRate=state.speed}
  if(a==='gap')state.gap=gaps[i]
@@ -412,7 +450,8 @@ document.addEventListener('click',e=>{
  case 'favPlay':return start(favList.map(o=>[o.w[0],o.w[5],true]),0,true)
  case 'favRead':return one('',favList[i].w[5])
  case 'done':flip('done',state.id);sidebar();heading();toast(has('done',state.id)?'本课已学完':'已取消学完标记');return
- case 'pages':return pages(C().pages[0]+(state.tab===1?1:0))
+ case 'survey':return pages(56)
+ case 'pages':return pages(state.tab===1?readingPage():C().pages[0])
  case 'pgPrev':page=Math.max(range[0],page-1);return showPage()
  case 'pgNext':page=Math.min(range[1],page+1);return showPage()
  case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return

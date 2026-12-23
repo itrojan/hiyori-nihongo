@@ -3,7 +3,7 @@
 const cfg=window.HIYORI_BACKEND
 const types=['favs','known','wrong','done']
 const labels=['收藏','已掌握','错题','学完']
-const guest=()=>({books:keys.map(k=>Object.assign(newState(),loadJSON(k))),v:loadJSON('hiyori.current')===1?1:0})
+const guest=()=>({books:keys.map(k=>Object.assign(newState(),loadJSON(k))),v:validVolume(loadJSON('hiyori.current'))})
 const totals=bs=>types.map(k=>bs.reduce((n,s)=>n+s[k].length,0))
 const uidKey=id=>'hiyori.account.1.'+id
 const loginKey='hiyori.login.v1'
@@ -19,7 +19,7 @@ const pack=(bs=states,v=volume)=>{
  return out
 }
 function unpack(d){
- const v=d.volume===1?1:0
+ const v=validVolume(d.volume)
  const bs=books.map((book,i)=>{
   const s=newState(), place=d[i+'.place']
   if(Number.isInteger(place)&&place>=0&&place<book.length*5){s.id=Math.floor(place/5);s.tab=place%5}
@@ -46,7 +46,7 @@ function display(data,reset=false){
  if(!reset&&!hasKeys(delta(before,next)))return
  const jump=reset||volume!==v||states[v].id!==bs[v].id||states[v].tab!==bs[v].tab
  if(jump){stop();filter=0;wordScope=0;passage=0;practiceScope=0;listen=false;document.body.classList.remove('navopen')}
- states.splice(0,2,...bs)
+ states.splice(0,states.length,...bs)
  volume=v;course=books[v];all=bookWords[v];state=states[v]
  shadow=next
  if(jump){
@@ -158,7 +158,7 @@ function loginForm(create=false){
  <label>密码<input required type="password" name="password" autocomplete="${create?'new':'current'}-password" minlength="8" maxlength="64" placeholder="至少 8 位"></label>
  ${create?'<label>确认密码<input type="password" name="again" autocomplete="new-password" required placeholder="再输入一次密码"></label>':''}
  <div id="accountNote" role="alert"></div><button type="submit" class="primary">${create?'注册并登录':'登录并同步'}</button></form>
- <p>${create?'请妥善保管密码，暂不支持邮件找回。':'在手机和电脑上登录同一账号，即可同步两册的学习进度。'}</p>
+ <p>${create?'请妥善保管密码，暂不支持邮件找回。':'在手机和电脑上登录同一账号，即可同步四册的学习进度。'}</p>
  <p class="fine">游客记录仅留在本机，登录后可自行合并。</p>
  ${btn('close','继续以游客身份学习','guestLink')}`,'accountPanel')
 }
@@ -167,7 +167,7 @@ function myPage(){
  const hasGuest=stats.some(Boolean)||g.v||g.books.some(b=>b.id||b.tab)
  modal('我的账号',`<div class="who"><span>${icon('person',24)}</span><div><b id="whoName"></b><div role="status" id="syncStatus"></div></div>
  <button class="outline" data-account="sync" id="syncNow">立即同步</button></div>
- <div id="myTotals"></div><p>两册进度、当前课次和学习设置自动同步。共用设备请在学完后退出账号。</p>
+ <div id="myTotals"></div><p>四册进度、当前课次和学习设置自动同步。共用设备请在学完后退出账号。</p>
  ${hasGuest?`<div class="mergeBox"><b>本机游客记录</b><p>收藏 ${stats[0]} 词 · 掌握 ${stats[1]} 词 · 学完 ${stats[3]} 课</p>
  <button data-account="merge" class="outline">合并游客进度</button></div>`:''}
  <div id="accountNote" role="alert"></div>
@@ -237,7 +237,7 @@ document.addEventListener('click',async e=>{
  case 'password':
   modal('修改密码',`<form id="passwordForm"><label>新密码<input type="password" name="password" required minlength="8" maxlength="64" autocomplete="new-password"></label><label>确认新密码<input type="password" name="again" required autocomplete="new-password"></label><div id="accountNote" role="alert"></div><button class="primary" type="submit">保存新密码</button></form>`,'accountPanel');break
  case 'merge':
-  modal('合并游客进度',`<p>确认这些记录是你的吗？两册的收藏、已掌握、错题和已学完课程将合并到当前账号。本机游客记录将保留。</p>
+  modal('合并游客进度',`<p>确认这些记录是你的吗？四册的收藏、已掌握、错题和已学完课程将合并到当前账号。本机游客记录将保留。</p>
   <div class="inline"><button class="primary" data-account="mergeYes">确认合并</button><button class="outline" data-account="back">取消</button></div>`,'accountPanel');break
  case 'back':myPage();break
  case 'mergeYes':{
