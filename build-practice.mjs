@@ -2,17 +2,17 @@
 import {readFileSync, writeFileSync} from 'node:fs'
 const read = name => readFileSync(new URL(name,import.meta.url),'utf8')
 const html = read('index.html')
-  .replace('<title>日和日语','<title>第一册练习 · 日和日语')
+  .replace('<title>日和日语','<title>配套练习 · 日和日语')
   .replace(/<link rel="stylesheet" href="style.css[^"]*">/,()=>'<style>'+read('style.css')+'</style>')
   .replace(/<script src="([^"?]+\.js)\?[^"]+"><\/script>/g,(_,file)=>{
     let source=read(file)
     if(/<\/script/i.test(source))throw Error('Unsafe inline script in '+file)
-    // Start at the last visited exercise in book one. Avoid writing the
+    // Start at the last visited exercise in the requested book. Avoid writing the
     // initial navigation into storage before the account session is restored.
     if(file==='app.js'){
       const init='expanded.add(uid());resetPractice();render()\nif(state.id'
       if(!source.includes(init))throw Error('Missing application entry point')
-      source=source.replace(init,"volume=0;course=books[0];all=bookWords[0];state=states[0];state.tab=5;state.work[state.id+'-src']='w'\n"+init)
+      source=source.replace(init,"const entryBook=Number(new URLSearchParams(location.search).get('book'));volume=[1,2,3,4].includes(entryBook)?entryBook-1:volume;course=books[volume];all=bookWords[volume];state=states[volume];state.tab=5;state.work[state.id+'-src']='w'\n"+init)
     }
     return '<script>\n'+source+'\n</script>'
   })

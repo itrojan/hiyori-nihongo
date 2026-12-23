@@ -604,3 +604,23 @@ body:has(#lineSeek) main{padding-bottom:165px}
 .ppTotal{gap:4px;white-space:nowrap}
 .ppTotal:hover{text-decoration:underline}
 @media(max-width:370px){.ppTotal svg{display:none}.ppTotal{font-size:10px;gap:2px}}
+
+.ppStem u{text-decoration-color:#d88558;text-underline-offset:6px;text-decoration-thickness:2px}
+.ppSlot{display:inline-block;min-width:1.7em;text-align:center;line-height:1.45;border-bottom:2px solid #88b7a1;margin:0 3px;color:var(--green)}
+.ppStar{color:#b35321;border-color:#d88558}
+.ppPairs{margin:10px 0 16px;font:17px/1.7 var(--jp);overflow-wrap:anywhere}
+.ppPairLine{display:flex;align-items:baseline;gap:10px;padding:7px 10px;border-radius:9px}
+.ppPairLine>b{font:600 14px system-ui;color:var(--green)}
+.ppPairLine.currentPair,.ppPairLine.ok{background:#edf7f1}
+.ppPairLine.miss{background:var(--rose)}
+.ppPairLine.miss .ppBlank{border-color:var(--red);color:var(--red)}
+.ppPairLine .ppBlank{display:inline;padding:0 3px}
+.ppPairLine .ppBlank:empty{display:inline-block}
+.ppExample{font-size:14px;color:var(--green)}
+.ppExample summary{cursor:pointer}
+.ppExample span{margin-top:4px;color:var(--text)}
+.ppPairs+.ppChoices{gap:7px}
+.ppPairs+.ppChoices button{min-height:44px;padding:8px 12px}
+.ppOpt:disabled{opacity:.55;cursor:default}
+.ppFeedback>div{min-width:0}
+@media(max-width:640px){.ppPairs{font-size:15px}.ppPairLine{padding:5px 7px}.ppSlot{min-width:1.4em}}

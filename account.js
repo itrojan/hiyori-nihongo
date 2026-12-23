@@ -304,6 +304,13 @@ auth=new HiyoriAuth.AuthClient({
 })
 auth.onAuthStateChange((event,session)=>{
  if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))changeUser(session)
+ // A direct workbook link should still open the requested volume after restoring a session.
+ if(event==='INITIAL_SESSION'&&user&&typeof entryBook!=='undefined'){
+  const v=[1,2,3,4].includes(entryBook)?entryBook-1:volume
+  const next=states[v]
+  next.work[next.id+'-src']='w'
+  switchBook(v,next.id,5)
+ }
 })
 window.addEventListener('online',()=>sync())
 document.addEventListener('visibilitychange',()=>{
