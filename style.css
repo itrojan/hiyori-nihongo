@@ -328,3 +328,42 @@ body[data-volume="1"] #banner{background-image:url(autumn.svg)}
 @media(max-width:398px){#headtools .ib,#headtools .favorites,.search{width:28px}#shelf button{padding-inline:8px}.brand{padding-inline:8px}}
 @media(max-width:360px){.brand svg{display:none}#shelf button{padding-inline:6px}.scene small{max-width:102px;text-align:right}}
 
+
+/* Account and device sync */
+.accountBtn{position:relative;background:var(--mint);border-radius:30px;padding:7px 14px;gap:6px;color:var(--strong);font-weight:600;flex:none}
+.accountBtn:hover{background:#d8ede3}
+.accountBtn:not([data-state=guest]):after{content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;border-radius:50%;background:#cb812b;border:2px solid white}
+.accountBtn[data-state=ok]:after{background:#25956a}
+.accountBtn[data-state=busy]:after{background:#6688bf}
+.accountPanel{width:min(422px,94vw)}
+.accountPanel .modalbody{padding:20px 24px 24px}
+.accountPanel .modalbody p{color:#536960;line-height:1.7;margin:14px 0}
+.accountPanel p.fine{font-size:13px;color:#64746e}
+.authSwitch,.who,.accountFoot,.who>span{display:flex;align-items:center}
+.authSwitch{padding:4px;border-radius:12px;background:var(--bg);margin-bottom:20px}
+.authSwitch button{width:50%;border-radius:9px;line-height:36px;font-size:15px}
+.authSwitch [aria-pressed=true]{background:white;color:var(--strong);font-weight:650;box-shadow:0 1px 4px #163d3117}
+.accountPanel label{display:block;font-weight:550;margin:12px 0}
+.accountPanel input{display:block;font-size:16px;width:100%;padding:10px 12px;margin-top:6px;border:1px solid #c7d6d0;border-radius:11px;font-weight:400}
+.accountPanel form .primary{width:100%;font-size:16px;height:44px}
+.accountPanel button:disabled{opacity:.65;cursor:wait}
+.guestLink{display:flex;color:var(--green);margin:15px auto 0;font-weight:550}
+#accountNote:not(:empty){color:#9a462e;margin:14px 0;line-height:1.7}
+.who{gap:12px}
+.who>span{justify-content:center;background:var(--mint);width:46px;height:46px;border-radius:50%;color:var(--green);flex:none}
+#whoName{display:block;overflow-wrap:anywhere;font-size:17px}
+#syncNow{margin-left:auto;flex:none}
+#syncStatus{font-size:13px;color:var(--green)}
+#myTotals{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0;margin-top:20px;border-radius:13px;background:#f1f7f3;color:#536960;text-align:center;font-size:13px}
+#myTotals b{display:block;font-size:21px;color:var(--strong);line-height:1.4}
+#myTotals div+div{border-left:1px solid #dce9e1}
+.mergeBox{background:#fbf6ec;border-radius:12px;padding:14px 16px}
+.accountPanel .mergeBox p{margin:5px 0 10px}
+.accountFoot{justify-content:space-between;padding-top:18px;margin-top:18px;border-top:1px solid var(--border);color:var(--green)}
+.accountFoot button:last-child{color:#a24634}
+@media(max-width:1280px){#headtools{gap:13px}.search{width:190px}}
+@media(max-width:1120px){.bookname{display:none}}
+@media(max-width:900px){.search span,kbd{display:none}.search{width:32px;background:none;border:none;color:var(--text)}}
+@media(max-width:690px){#headtools{gap:3px}.accountBtn{padding:0;width:32px;height:32px}.accountBtn span{display:none}}
+@media(max-width:424px){.brand svg{display:none}.brand{padding-inline:7px}#headtools{gap:1px}.accountBtn{width:29px;height:29px}}
+@media(max-width:375px){.brand{font-size:0;gap:0}.brand svg{display:block}#menu{margin-left:5px}}

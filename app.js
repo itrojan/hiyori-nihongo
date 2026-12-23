@@ -1,6 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], pad=x=>String(x).padStart(2,'0')
 const paths={
+ person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a8 6 0 0 1 16 0v1',
  menu:'M3 6h18M3 12h18M3 18h18', list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0ZM16 16l5 5',
  star:'M12 2l3.15 6.45 7.1 1-5.12 5 .99 7.05L12 18.12 5.8 21.5l1.1-7.05-5.15-5 7.1-1Z',
@@ -41,8 +42,10 @@ const prefKeys=['speed','gap','mode','large','hide','hideKana']
 let volume=loadJSON('hiyori.current')===1?1:0
 const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,key:l+'-'+i}))))
 let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
+let account=null
 function save(){
  for(const k of prefKeys)states[1-volume][k]=state[k]
+ if(account?.save())return
  try{
   keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(states[i])))
   localStorage.setItem('hiyori.current',JSON.stringify(volume))
@@ -70,7 +73,8 @@ function renderHeader(){
  document.body.dataset.volume=volume
  $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')
  $('#menu').innerHTML=icon('menu',23)
- $('#headtools').innerHTML=btn('search',icon('search')+'<span>搜索单词、课文…</span><kbd>⌘ K</kbd>','search','搜索两册')+btn('favorites',icon('star',19)+'<span>我的收藏</span>','favorites','我的收藏')+ib('settings','gear','学习设置','',21)
+ $('#headtools').innerHTML=btn('search',icon('search')+'<span>搜索单词、课文…</span><kbd>⌘ K</kbd>','search','搜索两册')+btn('favorites',icon('star',19)+'<span>我的收藏</span>','favorites','我的收藏')+ib('settings','gear','学习设置','',21)+btn('account',icon('person',18)+'<span>登录</span>','accountBtn','登录与学习账号')
+ account?.paint()
  $('#sideTitle').innerHTML='<b>课程目录</b>'+ib('expand',expanded.size?'up':'down',expanded.size?'全部收起':'全部展开','',17)
  document.body.classList.toggle('large',state.large)
 }
@@ -276,7 +280,9 @@ async function restore(file){
  if(!file)return
  try{
   if(file.size>200000)throw Error()
+  const who=account?.id()
   const d=JSON.parse(await file.text())
+  if(who!==account?.id())return
   const list=d.version===1&&d.course==='hiyori-1'?[d]:d.version===2&&d.course==='hiyori'&&Array.isArray(d.books)&&d.books.length===2?d.books:null
   if(!list)throw Error()
   const updates=list.map((r,v)=>{
@@ -295,7 +301,7 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(){
  modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">进度按册保存在当前浏览器。导出包含两册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+ <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含两册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
 }
 function search(){
  modal('搜索两册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
@@ -329,6 +335,7 @@ function stats(){
 function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
+ if(x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='mode')state.mode=i
@@ -366,6 +373,7 @@ document.addEventListener('click',e=>{
  case 'tab':practiceScope=0;go(state.id,i);return listenQuestion()
  case 'backup':return backup()
  case 'restore':return $('#importer').click()
+ case 'account':return account?account.open():toast('账号服务还在加载，请稍后重试')
  case 'settings':return settings()
  case 'search':return search()
  case 'close':return closePanel()
