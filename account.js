@@ -45,7 +45,7 @@ function display(data,reset=false){
  const before=pack(), next=pack(bs,v)
  if(!reset&&!hasKeys(delta(before,next)))return
  const jump=reset||volume!==v||states[v].id!==bs[v].id||states[v].tab!==bs[v].tab
- if(jump){stop();filter=0;passage=0;practiceScope=0;listen=false;document.body.classList.remove('navopen')}
+ if(jump){stop();filter=0;wordScope=0;passage=0;practiceScope=0;listen=false;document.body.classList.remove('navopen')}
  states.splice(0,2,...bs)
  volume=v;course=books[v];all=bookWords[v];state=states[v]
  shadow=next

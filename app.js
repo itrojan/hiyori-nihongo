@@ -40,7 +40,7 @@ function newState(){
 const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
 const prefKeys=['speed','gap','mode','large','hide','hideKana']
 let volume=loadJSON('hiyori.current')===1?1:0
-const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,key:l+'-'+i}))))
+const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,extra:i>=c.coreCount,key:l+'-'+i}))))
 let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
 let account=null
 function save(){
@@ -60,8 +60,8 @@ function switchBook(v,id,tab,target){
 }
 
 const tabs=['单词','课文','语法','闪卡','测验'],symbols=['words','chat','grammar','cards','quiz'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
-const pos={'':'名词',p:'专有名词',d:'代词',a:'副词',n:'な形容词',f:'い形容词',v:'动词',j:'助词',e:'常用语',c:'接续词',i:'感叹词',q:'量词',r:'连体词',x:'接尾词',h:'接头词'}
-let expanded=new Set([1,2,3,4]),filter=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
+const pos={'':'名词',p:'专有名词',d:'代词',a:'副词',n:'な形容词',f:'い形容词',v:'动词',m:'名・动词',j:'助词',e:'常用语',c:'接续词',i:'感叹词',q:'量词',r:'连体词',x:'接尾词',h:'接头词'}
+let expanded=new Set([1,2,3,4]),filter=0,wordScope=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
 const filters=['全部单词','未掌握','已掌握','已收藏','错题']
 const C=()=>course[state.id],uid=()=>1+Math.floor(state.id/4)
 
@@ -104,16 +104,23 @@ const speed=()=>choices('speed',rates.map(x=>x===1?'1.0×':x+'×'),rates.indexOf
 const mode=()=>choices('mode',modes,state.mode,'mode',icon(state.mode===0?'order':'loop',17),'播放顺序')
 const star=k=>btn('fav:'+k,icon('star',19,has('favs',k)),'ib fav '+(has('favs',k)?'gold':''),has('favs',k)?'取消收藏':'收藏')
 const know=k=>ib('know:'+k,'done',has('known',k)?'取消掌握':'标记掌握',has('known',k)?'green known':'known',19)
-function rows(){return all.filter(o=>o.l===state.id&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
+const wordGroups=['全部','课内单词','补充单词']
+function wordBar(){
+ const c=C(),counts=[c.words.length,c.coreCount,c.words.length-c.coreCount]
+ const choices=wordGroups.map((name,i)=>`<button data-do="wordScope:${i}" aria-pressed="${i===wordScope}">${name} <span>${counts[i]}</span></button>`).join('')
+ return `<div class="scene wordBar"><div class="sections" role="group" aria-label="单词范围">${choices}</div>${btn('extraPage',icon('words',15)+'补充词原表','sourceLink','查看补充单词表 · 教材第 '+(c.extraPage-(volume?21:9))+' 页')}</div>`
+}
+function rows(){return all.filter(o=>o.l===state.id&&(!wordScope||o.extra===(wordScope===2))&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
 function tools(){
  return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
 }
 function words(){
  let list=rows()
- return tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>中文释义</span><span>操作</span></div>`+list.map(({i,w,key},j)=>{
+ return wordBar()+tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>中文释义</span><span>操作</span></div>`+list.map(({i,w,key,extra},j)=>{
  let [word,kana,accent,cat,zh]=w
- return `<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1)}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
+ const divider=!wordScope&&extra&&(!j||!list[j-1].extra)?'<div class="divider">补充单词</div>':''
+ return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(extra?i-C().coreCount+1:i+1)}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
 function sections(){
@@ -142,7 +149,9 @@ function body(){
  highlight()
 }
 function go(id,tab=0,target=''){
- closePanel();stop();state.id=id;state.tab=tab;filter=0;passage=0;expanded.add(uid());document.body.classList.remove('navopen')
+ closePanel();stop();state.id=id;state.tab=tab;filter=0;passage=0
+ wordScope=target.startsWith('w')&&Number(target.slice(1))>=C().coreCount?2:0
+ expanded.add(uid());document.body.classList.remove('navopen')
  save();resetPractice();render()
  window.scrollTo(0,0)
  let el=$('.lesson.selected')
@@ -218,24 +227,33 @@ const shuffle=a=>{let b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.flo
 let practiceScope=0,listen=false
 function resetPractice(){
  idx=0;face=false
- let subset=all.filter(o=>o.l===state.id&&[true,has('favs',o.key),!has('known',o.key),has('wrong',o.key)][practiceScope])
+ let subset=all.filter(o=>o.l===state.id&&[true,has('favs',o.key),!has('known',o.key),has('wrong',o.key),!o.extra,o.extra][practiceScope])
  deck=state.tab===4?shuffle(subset).slice(0,10):subset
  quiz={score:0,choice:-1,missed:[]}
  setupQuestion()
 }
+function promptWord(w){
+ const ambiguous=C().words.some(x=>x[0]===w[0]&&x[5]!==w[5])
+ return ambiguous?w[0]+'（'+w[1]+'）':w[0]
+}
 function setupQuestion(){
  if(!deck[idx])return
- let wrong=[...new Set(shuffle(C().words.map(w=>w[4])).filter(x=>x!==deck[idx].w[4]))].slice(0,3)
+ const w=deck[idx].w
+ const pool=C().words.filter(x=>x[0]!==w[0]&&x[5]!==w[5]&&x[4]!==w[4])
+ const scoped=practiceScope===4?C().words.slice(0,C().coreCount):practiceScope===5?C().words.slice(C().coreCount):null
+ const choices=shuffle(pool)
+ const preferred=scoped?choices.filter(x=>scoped.includes(x)):[]
+ const wrong=[...new Set([...preferred,...choices].map(x=>x[4]))].slice(0,3)
  quiz.options=shuffle([...wrong,deck[idx].w[4]]);quiz.choice=-1
 }
-const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题'],practiceScope,'','','练习范围')
+const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题',...wordGroups.slice(1)],practiceScope,'','','练习范围')
 const blank=()=>`<div class="tools">${scope()}</div><div class="empty">这个范围里暂时没有单词。${btn('practiceReset','练习本课全部','outline')}</div>`
 function flash(){
  if(!deck.length)return blank()
  let {w,key}=deck[idx]
  return `<div class="tools">${scope()}${btn('shuffle',icon('loop',16)+'洗牌')}<div class="spacer"></div>${idx+1} / ${deck.length}</div>
  <div class="practice"><div class="flash"><div class="flashops">${star(key)+ib('listen','audio','朗读','speak',22)}</div>
- ${btn('flip',`<strong lang="ja">${w[0]}</strong>${face?`<span>${w[1]||w[0]} · ${pos[w[3]]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
+ ${btn('flip',`<strong lang="ja">${promptWord(w)}</strong>${face?`<span>${w[1]||w[0]} · ${pos[w[3]]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
  <div class="cardfoot">${ib('back','left','上一张')+btn('review','再学一次','outline')+btn('master',icon('check',17)+'已掌握','primary')+ib('forward','right','下一张')}</div></div>`
 }
 function test(){
@@ -243,7 +261,7 @@ function test(){
  const done=idx>=deck.length, answered=quiz.choice>=0
  return `<div class="tools">${scope()+choices('type',['看词选义','听音选义'],Number(listen),'','','题型')}<div class="spacer"></div>${done?'完成':(idx+1)+' / '+deck.length}</div>
  <div class="practice">${done?`<h2>答对 ${quiz.score} / ${deck.length} 题</h2><p>${quiz.missed.length?'再复习一下这些词':'本轮全部答对了！'}</p>${quiz.missed.map(({w})=>`<p>${w[0]}　${w[4]}</p>`).join('')}<div class="cardfoot">${quiz.missed.length?btn('redo','重做错题','outline'):''}${btn('restart','再来一轮','primary')}</div>`:
- `<h2 lang="ja">${listen&&!answered?'听录音，选出中文释义':deck[idx].w[0]} ${ib('listen','audio','听发音','speak',22)}</h2>
+ `<h2 lang="ja">${listen&&!answered?'听录音，选出中文释义':promptWord(deck[idx].w)} ${ib('listen','audio','听发音','speak',22)}</h2>
  <div class="answers">${quiz.options.map((x,i)=>btn('answer:'+i,'ABCD'[i]+'　'+x,answered?(x===deck[idx].w[4]?'correct':i===quiz.choice?'error':''):'')).join('')}</div>
  ${answered?`<p>${quiz.options[quiz.choice]===deck[idx].w[4]?'答对了！':'已加入错题。'}　${deck[idx].w[1]}　${deck[idx].w[4]}</p>${btn('nextQuiz',idx===deck.length-1?'查看结果':'下一题','primary')}`:''}`}</div>`
 }
@@ -313,7 +331,7 @@ function hits(){
  if(!q){$('#hits').innerHTML='<p>可以搜索两册共 32 课的课名、单词、课文、语法和例句。</p>';return}
  let results=[]
  for(const v of [volume,1-volume])for(let [i,c] of books[v].entries()){
- const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?tabs[t]:'课名')+'</small>'+txt,'hit'))
+ const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[Number(target.slice(1))>=c.coreCount?2:1]:tabs[t]):'课名')+'</small>'+txt,'hit'))
  if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
  let txt=t===0?o.slice(0,2).join(' ')+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
@@ -325,7 +343,7 @@ function hits(){
 function favorites(){
  favList=all.filter(o=>has('favs',o.key))
  let scroll=$('.modalbody')?.scrollTop||0
- modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课</small>'+w[0]+'　'+w[1]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
+ modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
  $('.modalbody').scrollTop=scroll
 }
 function stats(){
@@ -357,6 +375,8 @@ document.addEventListener('click',e=>{
  const [a,x,y,z]=b.dataset.do.split(':'),i=Number(x)
  switch(a){
  case 'volume':if(i!==volume)switchBook(i);return
+ case 'wordScope':stop();wordScope=i;return body()
+ case 'extraPage':stop();return pages(C().extraPage)
  case 'passage':stop();passage=i;return body()
  case 'jump':return switchBook(i,+y,+z,b.dataset.do.split(':')[4])
  case 'menu':document.body.classList.toggle('navopen');return
@@ -370,7 +390,13 @@ document.addEventListener('click',e=>{
  case 'lesson':practiceScope=0;return go(i)
  case 'hit':return go(i,+y,z)
  case 'home':return go(state.id)
- case 'tab':practiceScope=0;go(state.id,i);return listenQuestion()
+ case 'tab':{
+ const group=state.tab===0?wordScope:state.tab>=3&&practiceScope>=4?practiceScope-3:0
+ practiceScope=i>=3&&group?group+3:0
+ go(state.id,i)
+ if(i===0&&group){wordScope=group;body()}
+ return listenQuestion()
+ }
  case 'backup':return backup()
  case 'restore':return $('#importer').click()
  case 'account':
@@ -403,7 +429,7 @@ document.addEventListener('click',e=>{
  if(panel.open)favorites()
  else if(a==='know')toast(has('known',x)?'已标记掌握':'已取消掌握')
  break
- case 'reset':filter=0;break
+ case 'reset':filter=0;wordScope=0;break
  case 'practiceReset':practiceScope=0;resetPractice();listenQuestion();break
  case 'shuffle':deck=shuffle(deck);idx=0;face=false;break
  case 'listen':return one('',deck[idx].w[5])

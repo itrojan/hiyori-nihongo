@@ -369,3 +369,22 @@ body[data-volume="1"] #banner{background-image:url(autumn.svg)}
 @media(max-width:690px){#headtools{gap:3px}.accountBtn{padding:0;width:32px;height:32px}.accountBtn span{display:none}}
 @media(max-width:424px){.brand svg{display:none}.brand{padding-inline:7px}#headtools{gap:1px}.accountBtn{width:29px;height:29px}}
 @media(max-width:375px){.brand{font-size:0;gap:0}.brand svg{display:block}#menu{margin-left:5px}}
+
+.wordBar{background:white;padding-bottom:0;flex-wrap:wrap;gap:6px}
+.wordBar .sections{background:#f0f4ef}
+.wordBar .sections span{font-weight:400;font-size:.93em;opacity:.84}
+.wordBar .sourceLink{color:var(--green);font-size:13px;margin-left:auto;gap:5px;padding:6px 0}
+.wordBar .sourceLink:hover{text-decoration:underline}
+.pill.m{background:#e5f4f5;color:#287a80}
+@media(max-width:560px){
+ .wordBar .sections{flex:1 0 auto}
+ .wordBar .sections button{padding:3px 6px;flex:auto;gap:4px}
+ .wordBar .sourceLink{font-size:12px}
+ .wordBar .sourceLink svg{display:none}
+ .wordBar+.tools{padding-top:9px}
+}
+@media(max-width:389px){
+ .wordBar{padding-inline:8px}
+ .wordBar .sections button{padding:3px 4px}
+ .wordBar .sections span{display:none}
+}
