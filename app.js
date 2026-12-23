@@ -66,7 +66,15 @@ function switchBook(v,id,tab,target){
 }
 
 const tabs=['单词','课文','语法','闪卡','测验','练习'],symbols=['words','chat','grammar','cards','quiz','list'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
-const pos={'':'名词',p:'专有名词',d:'代词',a:'副词',n:'な形容词',f:'い形容词',v:'动词',m:'名・动词',j:'助词',e:'常用语',c:'接续词',i:'感叹词',q:'量词',r:'连体词',x:'接尾词',h:'接头词'}
+// Each entry carries the unabridged labels, meaning and the PDF page for this occurrence.
+function wordTypes(labels,pdfPage){
+ const badges=labels.split('、').map(name=>{
+  const group=name.endsWith('动词')?'v':name.endsWith('形容词')?'f':name==='专有名词'?'p':
+   ['副词','代词'].includes(name)?'a':name==='原书未标注'?'unspecified':name==='名词'?'noun':'j'
+  return `<span class="pill ${group}">${name}</span>`
+ }).join('')
+ return btn('wordPage:'+pdfPage,badges,'type',labels+'，查看教材第 '+(pdfPage-(volume?21:9))+' 页')
+}
 let expanded=new Set([1,2,3,4]),filter=0,wordScope=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
 const filters=['全部单词','未掌握','已掌握','已收藏','错题']
 const C=()=>course[state.id],uid=()=>1+Math.floor(state.id/4)
@@ -127,11 +135,11 @@ function tools(){
 }
 function words(){
  let list=rows()
- return wordBar()+tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>中文释义</span><span>操作</span></div>`+list.map(({i,w,key,extra},j)=>{
- let [word,kana,accent,cat,zh]=w
+ return wordBar()+tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>词义（中文）</span><span>操作</span></div>`+list.map(({i,w,key,extra},j)=>{
+ let [word,kana,accent,labels,zh,,pdfPage]=w
  const source=wordSource(C(),i)
  const divider=wordScope<2&&source!==1&&(!j||wordSource(C(),list[j-1].i)!==source)?'<div class="divider">'+wordGroups[source]+'</div>':''
- return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:source===4?C().readingCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
+ return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:source===4?C().readingCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="definition">${wordTypes(labels,pdfPage)}<div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div></div><div class="actions">${star(key)+know(key)}</div></div>`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
 function sections(){
@@ -294,7 +302,7 @@ function flash(){
  let {w,key}=deck[idx]
  return `<div class="tools">${scope()}${btn('shuffle',icon('loop',16)+'洗牌')}<div class="spacer"></div>${idx+1} / ${deck.length}</div>
  <div class="practice"><div class="flash"><div class="flashops">${star(key)+ib('listen','audio','朗读','speak',22)}</div>
- ${btn('flip',`<strong lang="ja">${promptWord(w)}</strong>${face?`<span>${w[1]||w[0]} · ${pos[w[3]]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
+ ${btn('flip',`<strong lang="ja">${promptWord(w)}</strong>${face?`<span>${w[1]||w[0]} · ${w[3]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
  <div class="cardfoot">${ib('back','left','上一张')+btn('review','再学一次','outline')+btn('master',icon('check',17)+'已掌握','primary')+ib('forward','right','下一张')}</div></div>`
 }
 function test(){
@@ -376,7 +384,7 @@ function hits(){
  if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
  if(v>=2&&norm(c.scene).includes(q))add(1,'会话 · '+c.scene,'t'+c.text.findIndex(t=>t[0]!=='课文'))
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
- let txt=t===0?o.slice(0,2).join(' ')+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
+ let txt=t===0?o.slice(0,2).join(' ')+'　'+o[3]+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
  if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
  }))
  }
@@ -385,7 +393,7 @@ function hits(){
 function favorites(){
  favList=all.filter(o=>has('favs',o.key))
  let scroll=$('.modalbody')?.scrollTop||0
- modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
+ modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+w[3]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
  $('.modalbody').scrollTop=scroll
 }
 function stats(){
@@ -420,6 +428,7 @@ document.addEventListener('click',e=>{
  switch(a){
  case 'volume':if(i!==volume)switchBook(i);return
  case 'wordScope':stop();wordScope=i;return body()
+ case 'wordPage':stop();return pages(i)
  case 'extraPage':stop();return pages(C().extraPage)
  case 'passage':stop();passage=i;return body()
  case 'jump':return switchBook(i,+y,+z,b.dataset.do.split(':')[4])
