@@ -139,7 +139,7 @@ function changeUser(session){
  const next=session?.user
  if((next?.id||null)===(user?.id||null))return
  closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);active=null;outstanding=null;writing=false;needsRefresh=false
- user=next?{id:next.id,name:next.email?.split('@')[0]||'学习者'}:null
+ user=next?{id:next.id,name:next.email||'学习者'}:null
  if(!user){status='';display(guest(),true);return}
  const local=read(user.id)
  status='正在同步…'
@@ -152,15 +152,14 @@ function note(s){
  else toast(s)
 }
 function loginForm(create=false){
- const mode=create?'注册':'登录'
  modal('学习账号',`<div class="authSwitch"><button data-account="login" aria-pressed="${!create}">登录</button><button data-account="register" aria-pressed="${create}">注册</button></div>
  <form id="loginForm" data-create="${create}">
- <label>用户名<input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocapitalize="none" spellcheck="false" placeholder="3–24 位字母、数字或下划线"></label>
+ <label>邮箱<input type="email" name="email" inputmode="email" autocomplete="username" required maxlength="254" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="请输入邮箱地址"></label>
  <label>密码<input required type="password" name="password" autocomplete="${create?'new':'current'}-password" minlength="8" maxlength="64" placeholder="至少 8 位"></label>
  ${create?'<label>确认密码<input type="password" name="again" autocomplete="new-password" required placeholder="再输入一次密码"></label>':''}
  <div id="accountNote" role="alert"></div><button type="submit" class="primary">${create?'注册并登录':'登录并同步'}</button></form>
- <p>${create?'用户名不区分大小写。请妥善保管密码，暂不支持邮件找回。':'在手机和电脑上登录同一账号，即可同步两册的学习进度。'}</p>
- <p class="fine">账号及进度保存在 Supabase 东京区。游客记录仅留在本机，登录后可自行合并。</p>
+ <p>${create?'请妥善保管密码，暂不支持邮件找回。':'在手机和电脑上登录同一账号，即可同步两册的学习进度。'}</p>
+ <p class="fine">游客记录仅留在本机，登录后可自行合并。</p>
  ${btn('close','继续以游客身份学习','guestLink')}`,'accountPanel')
 }
 function myPage(){
@@ -182,9 +181,10 @@ function open(){
 }
 function authError(e){
  const msg=String(e?.message||e)
- if(/already|exists|registered/i.test(msg))return '该用户名已被使用，请换一个或直接登录。'
- if(/invalid login|credentials|not confirmed/i.test(msg))return '用户名或密码不正确，请检查后重试。'
+ if(/already|exists|registered/i.test(msg))return '该邮箱已注册，请直接登录。'
+ if(/invalid login|credentials|not confirmed/i.test(msg))return '邮箱或密码不正确，请检查后重试。'
  if(/rate limit|too many/i.test(msg))return '操作过于频繁，请稍后再试。'
+ if(msg==='email')return '请输入有效的邮箱地址。'
  if(/password/i.test(msg))return '密码不符合要求，请使用不同的、更长的密码。'
  return '暂时无法连接账号服务，请检查网络后重试。'
 }
@@ -205,14 +205,15 @@ document.addEventListener('submit',async e=>{
    if(error)throw error
    myPage();note('密码已更新');return
   }
-  const username=values.get('username').toLowerCase()
-  const credentials={email:username+'@users.ja.tabsix.com',password:pw}
+  const email=values.get('email').trim().toLowerCase()
+  if(!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email))throw Error('email')
+  const credentials={email,password:pw}
   if(create){
    const created=await timed(cfg.url+'/functions/v1/hiyori-register',{
     method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},
-    body:JSON.stringify({username,password:pw})
+    body:JSON.stringify(credentials)
    })
-   if(!created.ok)throw Error(({409:'exists',429:'rate limit',400:'password'})[created.status]||'registration')
+   if(!created.ok)throw Error(({409:'exists',429:'rate limit',400:'password',422:'email'})[created.status]||'registration')
    note('账号已创建，正在登录…')
   }
   const response=await auth.signInWithPassword(credentials)
