@@ -1,0 +1,430 @@
+'use strict'
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], pad=x=>String(x).padStart(2,'0')
+const paths={
+ menu:'M3 6h18M3 12h18M3 18h18', list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+ star:'M12 2l3.15 6.45 7.1 1-5.12 5 .99 7.05L12 18.12 5.8 21.5l1.1-7.05-5.15-5 7.1-1Z',
+ gear:'M10 2h4l.6 2.5 2 .9 2.3-1.2 2.6 3.1-1.6 2 .5 2.1 2.1 1.4-1 3.8-2.6.1-1.4 1.7.2 2.4L14 22l-1.7-2H10l-1.6 1.7-3.5-2 .6-2.5-1.2-1.8-2.5-.5-.3-4 2.4-1 .8-2.1-1.2-2.1L6.6 3l2.1 1.4ZM15.3 12a3.3 3.3 0 1 1-6.6 0a3.3 3.3 0 0 1 6.6 0Z',
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5Q17 3 12 6v15',
+ words:'M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 19a2 2 0 0 1 2-2h14M9 13l3-7 3 7M10 11h4',
+ chat:'M5 18l-2 4 6-2h6a7 7 0 0 0 7-7v-3a7 7 0 0 0-7-7H9a7 7 0 0 0-7 7v3q0 3 3 5ZM7 9h10M7 14h6',
+ grammar:'M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM14 2v6h6M8 12h8M8 16h6',
+ cards:'M3 8l-1 1 5 12 3-1M8 5l11-2 3 15-11 2Z M12 9l5-1M13 13l3-.5',
+ quiz:'M8 5H5Q3 5 3 7v13q0 2 2 2h14q2 0 2-2V7q0-2-2-2h-3M8 2h8v5H8ZM8 14l3 3 5-6',
+ play:'M6 4Q6 2 8 3l13 8q1 1 0 2L8 21q-2 1-2-1Z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',
+ next:'M5 5v14l10-7ZM18 5v14',prev:'M19 5v14L9 12ZM6 5v14',
+ down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',
+ check:'M4 12l5 5L20 6',done:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M7.5 12l3 3 6-6',
+ audio:'M11 4L6 9H2v6h4l5 5ZM15 8q4 4 0 8M18 4.5q7 7.5 0 15',
+ eye:'M1.5 12Q12-4 22.5 12Q12 28 1.5 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+ blind:'M2 2l20 20M3 9L1 12q7 10 15 6M8 5q8-3 15 7l-3 4',
+ loop:'M3 11V9a4 4 0 0 1 4-4h13l-3-3M20 5l-3 3M21 13v2a4 4 0 0 1-4 4H4l3 3M4 19l3-3',
+ order:'M3 5h18M3 12h18M3 19h10M17 16l4 3-4 3',
+ filter:'M3 6h12M19 6h2M3 17h3M10 17h11M15 4h4v4h-4ZM6 15h4v4H6Z',
+ close:'M5 5l14 14M5 19L19 5',chart:'M4 20V10h3v10ZM11 20V4h3v16ZM18 20v-7h3v7Z',
+ folder:'M2 6q0-2 2-2h5l2 3h9q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
+ zoom:'M4 12h16M12 4v16',minus:'M4 12h16',
+ time:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 6v6l4 2'}
+function icon(n,size=18,solid=false){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid||['play','pause'].includes(n)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]}"/></svg>`}
+const btn=(act,html,cls='',label='')=>`<button type="button" data-do="${act}" class="${cls}" ${label?'title="'+label+'" aria-label="'+label+'"':''}>${html}</button>`
+const ib=(act,n,label,cls='',sz=18)=>btn(act,icon(n,sz),'ib '+cls,label)
+const books=[firstBook,secondBook],titles=['第一册','第二册']
+const keys=['hiyori.lesson.v1','hiyori.lesson.book2.v1']
+function loadJSON(k){
+ try{return JSON.parse(localStorage.getItem(k))}catch{return null}
+}
+function newState(){
+ return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],speed:1,gap:.65,mode:0,large:false,hide:false,hideKana:false}
+}
+const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
+const prefKeys=['speed','gap','mode','large','hide','hideKana']
+let volume=loadJSON('hiyori.current')===1?1:0
+const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,key:l+'-'+i}))))
+let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
+function save(){
+ for(const k of prefKeys)states[1-volume][k]=state[k]
+ try{
+  keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(states[i])))
+  localStorage.setItem('hiyori.current',JSON.stringify(volume))
+ }catch{toast('浏览器未允许保存，当前进度仅在此页面有效')}
+}
+function switchBook(v,id,tab,target){
+ closePanel();stop();save()
+ volume=v;course=books[v];state=states[v];all=bookWords[v]
+ expanded=new Set([1,2,3,4]);practiceScope=0;listen=false
+ $('#catalog').scrollTop=0
+ go(id??state.id,tab??state.tab,target)
+}
+
+const tabs=['单词','课文','语法','闪卡','测验'],symbols=['words','chat','grammar','cards','quiz'],unit=['入门单元','第一单元','第二单元','第三单元','第四单元'],modes=['顺序播放','列表循环','单曲循环','随机播放']
+const pos={'':'名词',p:'专有名词',d:'代词',a:'副词',n:'な形容词',f:'い形容词',v:'动词',j:'助词',e:'常用语',c:'接续词',i:'感叹词',q:'量词',r:'连体词',x:'接尾词',h:'接头词'}
+let expanded=new Set([1,2,3,4]),filter=0,deck=[],idx=0,face=false,quiz={},timer,focusKey=''
+const filters=['全部单词','未掌握','已掌握','已收藏','错题']
+const C=()=>course[state.id],uid=()=>1+Math.floor(state.id/4)
+
+const has=(a,k)=>state[a].includes(k)
+function flip(a,k){if(has(a,k))state[a]=state[a].filter(x=>x!==k);else state[a].push(k);save()}
+function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('on'),2100)}
+function renderHeader(){
+ document.title='日和日语 · 新编日语教程 '+titles[volume]+' · '+C().zh
+ document.body.dataset.volume=volume
+ $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')
+ $('#menu').innerHTML=icon('menu',23)
+ $('#headtools').innerHTML=btn('search',icon('search')+'<span>搜索单词、课文…</span><kbd>⌘ K</kbd>','search','搜索两册')+btn('favorites',icon('star',19)+'<span>我的收藏</span>','favorites','我的收藏')+ib('settings','gear','学习设置','',21)
+ $('#sideTitle').innerHTML='<b>课程目录</b>'+ib('expand',expanded.size?'up':'down',expanded.size?'全部收起':'全部展开','',17)
+ document.body.classList.toggle('large',state.large)
+}
+function sidebar(){
+ renderHeader()
+ $('#catalog').innerHTML=unit.map((name,u)=>{
+ if(volume===1&&u===0)return ''
+ let open=expanded.has(u)
+ let items=u?course.slice((u-1)*4,u*4).map((c,j)=>{
+ let i=(u-1)*4+j
+ return btn('lesson:'+i,`<span class="num">${pad(i+1)}</span><span>${c.zh}</span>${has('done',i)?icon('done',15):''}`,'lesson '+(i===state.id?'selected':''),c.zh)
+ }).join(''):btn('intro:0','<span class="num">あ</span>假名与发音（一）','lesson')+btn('intro:1','<span class="num">が</span>假名与发音（二）','lesson')
+ return btn('unit:'+u,icon('folder',17)+name+icon(open?'up':'down',16),'unit '+(u===uid()?'now':''))+(open?items:'')
+ }).join('')
+ $('#stats').innerHTML=btn('stats',icon('chart',17)+'学习进度 <span>'+state.done.length+' / 16 课</span>','progress')+`<div class="bar"><div style="width:${state.done.length*6.25}%"></div></div>`
+}
+function heading(){
+ let c=C()
+ $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
+ $('#tabs').innerHTML=tabs.map((x,i)=>btn('tab:'+i,icon(symbols[i],19)+x+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
+}
+function choices(act,names,current,cls='',prefix='',label='选项'){
+ return `<label class="choice ${cls}">${prefix}${names[current]}${icon('down',14)}<select aria-label="${label}" data-select="${act}">${names.map((m,i)=>`<option value="${i}" ${current===i?'selected':''}>${act==='filter'&&!i?'全部单词':m}</option>`).join('')}</select></label>`
+}
+const rates=[.6,.75,.85,1,1.15,1.25,1.5],gaps=[0,.65,1.5,3,5]
+const speed=()=>choices('speed',rates.map(x=>x===1?'1.0×':x+'×'),rates.indexOf(state.speed),'speed','','语速')
+const mode=()=>choices('mode',modes,state.mode,'mode',icon(state.mode===0?'order':'loop',17),'播放顺序')
+const star=k=>btn('fav:'+k,icon('star',19,has('favs',k)),'ib fav '+(has('favs',k)?'gold':''),has('favs',k)?'取消收藏':'收藏')
+const know=k=>ib('know:'+k,'done',has('known',k)?'取消掌握':'标记掌握',has('known',k)?'green known':'known',19)
+function rows(){return all.filter(o=>o.l===state.id&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
+const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
+function tools(){
+ return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
+}
+function words(){
+ let list=rows()
+ return tools()+`<div class="row labels"><span>序号</span><span>单词</span><span>假名</span><span>声调</span><span>词性</span><span>中文释义</span><span>操作</span></div>`+list.map(({i,w,key},j)=>{
+ let [word,kana,accent,cat,zh]=w
+ return `<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1)}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span><span class="accent">${accent==='-'?'—':accent.split('').map(n=>n==='0'?'⓪':String.fromCharCode(9311+Number(n))).join('')}</span><div class="type"><span class="pill ${cat}">${pos[cat]}</span></div><div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div><div class="actions">${star(key)+know(key)}</div></div>`
+ }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
+}
+function sections(){
+ return C().text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
+}
+function texts(){
+ const current=sections()
+ const note=volume&&state.id===2?'<div class="contextNote">本课反映教材编写时的社会背景，文中年龄和制度表述仅供语言学习。</div>':''
+ const title=volume?`<div class="sections" role="group" aria-label="课文播放范围">${['全部','短文','会话'].map((v,i)=>`<button data-do="passage:${i}" aria-pressed="${i===passage}">${v}</button>`).join('')}</div>`:icon('chat',17)+C().scene
+ const pg=C().pages[0]-(volume?20:8)
+ const heading=`<div class="scene">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small></div>`
+ return tools()+heading+note+current.map(({row:[name,ja,zh],num},i)=>{
+ const start=volume&&i>0&&name!=='课文'&&current[i-1].row[0]==='课文'
+ return (start?'<div class="divider">会话</div>':'')+`<article class="line" data-track="${i}" id="t${num}">${speak(i)}<b>${name==='课文'?'短文 '+pad(num+1):name}</b><div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
+ }).join('')
+}
+function grammar(){
+ return tools()+C().grammar.map(([rule,info,ja,zh],i)=>`<article class="rule" data-track="${i}" id="g${i}"><h3><span>${pad(i+1)}</span>${rule}</h3><p>${info}</p><div class="example">${speak(i)}<div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></div></article>`).join('')
+}
+function render(){
+ sidebar();heading();body()
+}
+function body(){
+ $('#content').innerHTML=[words,texts,grammar,flash,test][state.tab]()
+ $('#turn').innerHTML=(state.id>0?btn('lesson:'+(state.id-1),icon('left',15)+'上一课'):'')+'<div class="spacer"></div>'+(state.id<15?btn('lesson:'+(state.id+1),'下一课'+icon('right',15)):btn('stats','学习进度'+icon('chart',15)))
+ highlight()
+}
+function go(id,tab=0,target=''){
+ closePanel();stop();state.id=id;state.tab=tab;filter=0;passage=0;expanded.add(uid());document.body.classList.remove('navopen')
+ save();resetPractice();render()
+ window.scrollTo(0,0)
+ let el=$('.lesson.selected')
+ if(el&&(el.offsetTop+el.offsetHeight>$('#catalog').clientHeight+$('#catalog').scrollTop||el.offsetTop<$('#catalog').scrollTop))$('#catalog').scrollTop=el.offsetTop-120
+ if(target){let a=document.getElementById(target);a?.scrollIntoView({block:'center'});a?.classList.add('glow')}
+}
+
+const audio=new Audio()
+let queue=[],at=0,playing=false,series=false,waitId=0,generation=0,overlaySound=false
+function tracks(){
+ return state.tab===0?rows().map(({w})=>[w[0],w[5]]):state.tab===1?sections().map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
+}
+function highlight(){
+ $$('.playing').forEach(el=>el.classList.remove('playing'))
+ if(!queue.length||queue[at].length===3)return
+ let el=$('[data-track="'+at+'"]');el?.classList.add('playing')
+}
+function clearKana(){
+ panel.querySelectorAll('.reading').forEach(el=>el.classList.remove('reading'))
+}
+function stop(){
+ clearKana()
+ generation++;clearTimeout(waitId);waitId=0;audio.pause();audio.onended=null;playing=false;queue=[];overlaySound=false;$('#player').hidden=true;highlight()
+}
+function updatePlayer(){
+ if(!queue.length||overlaySound)return
+ $('#player').hidden=false
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${queue[at][0]}</strong><small>${pad(at+1)} / ${pad(queue.length)}</small></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${mode()+speed()+ib('stop','close','停止播放')}</div>`
+}
+function start(q,i=0,multi=false,silent=false){
+ if(!q.length)return toast('当前没有可播放的内容')
+ stop();queue=q;at=i;series=multi;overlaySound=silent;playNow()
+}
+function one(name,src){start([[name,src,true]],0,false,true)}
+function playNow(){
+ clearTimeout(waitId);waitId=0
+ const id=++generation
+ audio.src='voice/'+queue[at][1]+'.m4a'
+ audio.playbackRate=state.speed
+ playing=true;highlight();updatePlayer()
+ if(panel.open&&panel.className==='intro'){
+  clearKana()
+  let node=panel.querySelector('[data-do="kana:'+queue[at][1]+'"]')
+  if(node){node.classList.add('reading');node.scrollIntoView({block:'nearest'})}
+ }
+ if(series&&queue[at].length===2){
+ let el=$('[data-track="'+at+'"]'),rect=el?.getBoundingClientRect()
+ if(rect&&(rect.top<85||rect.bottom>innerHeight-100))el.scrollIntoView({block:'center',behavior:'smooth'})
+ }
+ audio.onended=()=>{
+ if(id!==generation)return
+ if(overlaySound||(!series&&!state.mode))return stop()
+ if((state.mode===0||panel.open&&panel.className==='intro')&&at===queue.length-1)return stop()
+ waitId=setTimeout(()=>{
+ if(state.mode===3&&queue.length>1&&!(panel.open&&panel.className==='intro'))at=(at+1+Math.floor(Math.random()*(queue.length-1)))%queue.length
+ else if(state.mode!==2||panel.open&&panel.className==='intro')at=(at+1)%queue.length
+ playNow()
+ },state.gap*1000)
+ }
+ resume(id)
+}
+function resume(id){
+ audio.play().catch(e=>{if(generation===id&&e.name!=='AbortError'){stop();toast('播放失败，请用 Safari 或 Chrome 打开，并保留 voice 文件夹。')}})
+}
+function pause(){
+ if(!queue.length)return
+ if(playing){clearTimeout(waitId);audio.pause();playing=false}
+ else if(audio.ended||waitId){playNow();return}
+ else{playing=true;resume(generation)}
+ updatePlayer()
+}
+const shuffle=a=>{let b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+let practiceScope=0,listen=false
+function resetPractice(){
+ idx=0;face=false
+ let subset=all.filter(o=>o.l===state.id&&[true,has('favs',o.key),!has('known',o.key),has('wrong',o.key)][practiceScope])
+ deck=state.tab===4?shuffle(subset).slice(0,10):subset
+ quiz={score:0,choice:-1,missed:[]}
+ setupQuestion()
+}
+function setupQuestion(){
+ if(!deck[idx])return
+ let wrong=[...new Set(shuffle(C().words.map(w=>w[4])).filter(x=>x!==deck[idx].w[4]))].slice(0,3)
+ quiz.options=shuffle([...wrong,deck[idx].w[4]]);quiz.choice=-1
+}
+const scope=()=>choices('scope',['本课全部','本课收藏','未掌握','本课错题'],practiceScope,'','','练习范围')
+const blank=()=>`<div class="tools">${scope()}</div><div class="empty">这个范围里暂时没有单词。${btn('practiceReset','练习本课全部','outline')}</div>`
+function flash(){
+ if(!deck.length)return blank()
+ let {w,key}=deck[idx]
+ return `<div class="tools">${scope()}${btn('shuffle',icon('loop',16)+'洗牌')}<div class="spacer"></div>${idx+1} / ${deck.length}</div>
+ <div class="practice"><div class="flash"><div class="flashops">${star(key)+ib('listen','audio','朗读','speak',22)}</div>
+ ${btn('flip',`<strong lang="ja">${w[0]}</strong>${face?`<span>${w[1]||w[0]} · ${pos[w[3]]}</span><b>${w[4]}</b>`:'<small>点击翻面 · 查看释义</small>'}`,'flip')}</div>
+ <div class="cardfoot">${ib('back','left','上一张')+btn('review','再学一次','outline')+btn('master',icon('check',17)+'已掌握','primary')+ib('forward','right','下一张')}</div></div>`
+}
+function test(){
+ if(!deck.length)return blank()
+ const done=idx>=deck.length, answered=quiz.choice>=0
+ return `<div class="tools">${scope()+choices('type',['看词选义','听音选义'],Number(listen),'','','题型')}<div class="spacer"></div>${done?'完成':(idx+1)+' / '+deck.length}</div>
+ <div class="practice">${done?`<h2>答对 ${quiz.score} / ${deck.length} 题</h2><p>${quiz.missed.length?'再复习一下这些词':'本轮全部答对了！'}</p>${quiz.missed.map(({w})=>`<p>${w[0]}　${w[4]}</p>`).join('')}<div class="cardfoot">${quiz.missed.length?btn('redo','重做错题','outline'):''}${btn('restart','再来一轮','primary')}</div>`:
+ `<h2 lang="ja">${listen&&!answered?'听录音，选出中文释义':deck[idx].w[0]} ${ib('listen','audio','听发音','speak',22)}</h2>
+ <div class="answers">${quiz.options.map((x,i)=>btn('answer:'+i,'ABCD'[i]+'　'+x,answered?(x===deck[idx].w[4]?'correct':i===quiz.choice?'error':''):'')).join('')}</div>
+ ${answered?`<p>${quiz.options[quiz.choice]===deck[idx].w[4]?'答对了！':'已加入错题。'}　${deck[idx].w[1]}　${deck[idx].w[4]}</p>${btn('nextQuiz',idx===deck.length-1?'查看结果':'下一题','primary')}`:''}`}</div>`
+}
+const panel=$('#panel')
+let page=0,range=[],zoom=1,favList=[],introId=0
+function closePanel(){if(panel.open){panel.close();if(overlaySound||['collection','intro'].includes(panel.className))stop()}}
+function modal(name,content,cls=''){
+ panel.className=cls
+ panel.innerHTML=`<div class="modalhead"><h3>${name}</h3>${ib('close','close','关闭','',22)}</div><div class="modalbody">${content}</div>`
+ if(!panel.open)panel.showModal()
+}
+function pages(p,ends=C().pages){
+ range=ends;page=p;zoom=1
+ modal('教材原页',`<div id="pageTools"></div><div id="paper"></div>`,'reader')
+ showPage()
+}
+function showPage(){
+ $('#pageTools').innerHTML=ib('pgPrev','left','上一页')+choices('pg',Array.from({length:range[1]-range[0]+1},(_,i)=>'第 '+(range[0]+i-(volume?21:9))+' 页'),page-range[0],'','','教材页码')+ib('pgNext','right','下一页')+ib('minus','minus','缩小')+ib('plus','zoom','放大')
+ $('#paper').innerHTML=`<img style="width:${zoom*100}%" src="pages${volume?2:''}/${page}.webp" alt="教材第 ${page-(volume?21:9)} 页">`
+ $('#paper').scrollTop=0
+}
+function intro(id){
+ introId=id
+ const grid=(a,cls='')=>`<div class="sounds ${cls}">${a.flat().map(x=>x?btn('kana:'+x[3],`<b>${x[0]}</b><span>${x[1]}</span><small>${x[2]}</small>`):'<i></i>').join('')}</div>`
+ modal(id?'假名与发音（二）':'假名与发音（一）',`<div class="inline">${btn('kanaAll',icon('play',14)+'全部播放','primary')+btn('kanaStop','停止','outline')+btn('kanaPages','教材原页','outline')}</div><p>${id?'浊音与半浊音':'清音与拨音'} · 平假名 / 片假名 / 罗马字</p>${grid(kana[id])}${id?'<p>拗音</p>'+grid(kana[2],'three')+'<p>小「っ」停一拍，长音延长一拍。对照原页练习促音、长音和声调。</p>':''}`,'intro')
+}
+function backup(){
+ const a=document.createElement('a')
+ const file=new Blob([JSON.stringify({version:2,course:'hiyori',books:states})],{type:'application/json'})
+ a.href=URL.createObjectURL(file);a.download='日和日语-学习进度.json'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+async function restore(file){
+ if(!file)return
+ try{
+  if(file.size>200000)throw Error()
+  const d=JSON.parse(await file.text())
+  const list=d.version===1&&d.course==='hiyori-1'?[d]:d.version===2&&d.course==='hiyori'&&Array.isArray(d.books)&&d.books.length===2?d.books:null
+  if(!list)throw Error()
+  const updates=list.map((r,v)=>{
+   let out={}
+   for(const k of ['favs','done','known','wrong']){
+    if(!Array.isArray(r[k])||!r[k].every(x=>k==='done'?Number.isInteger(x)&&!!books[v][x]:bookWords[v].some(o=>o.key===x)))throw Error()
+    out[k]=[...new Set([...states[v][k],...r[k]])]
+   }
+   return out
+  })
+  updates.forEach((changes,i)=>Object.assign(states[i],changes))
+  save();
+closePanel();stop();resetPractice();render();toast('已合并学习进度和收藏')
+ }catch{const el=$('#restoreNote');if(el)el.textContent='无法读取，请选择本站导出的进度文件。'}
+}
+function settings(){
+ modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
+ ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
+ <p>音频使用系统日语声线 Kyoko 合成。声调数字表示音高下降的位置，⓪ 表示平板型。发音或文字有疑问时可查看教材原页。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">进度按册保存在当前浏览器。导出包含两册记录，导入可合并收藏、掌握、错题和学完记录，也兼容旧版第一册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+}
+function search(){
+ modal('搜索两册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
+ $('#query').focus();$('#query').oninput=hits;hits()
+}
+function hits(){
+ const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
+ let q=norm($('#query').value)
+ if(!q){$('#hits').innerHTML='<p>可以搜索两册共 32 课的课名、单词、课文、语法和例句。</p>';return}
+ let results=[]
+ for(const v of [volume,1-volume])for(let [i,c] of books[v].entries()){
+ const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?tabs[t]:'课名')+'</small>'+txt,'hit'))
+ if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
+ ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
+ let txt=t===0?o.slice(0,2).join(' ')+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
+ if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
+ }))
+ }
+ $('#hits').innerHTML=results.join('')||'<p>没有找到匹配的内容。</p>'
+}
+function favorites(){
+ favList=all.filter(o=>has('favs',o.key))
+ let scroll=$('.modalbody')?.scrollTop||0
+ modal(titles[volume]+'收藏 · '+favList.length,favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课</small>'+w[0]+'　'+w[1]+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>','collection')
+ $('.modalbody').scrollTop=scroll
+}
+function stats(){
+ modal(titles[volume]+'学习进度',`<p>学完 ${state.done.length} / 16 课　掌握 ${state.known.length} / ${all.length} 词　错题 ${state.wrong.length} 个</p>${course.map((c,i)=>btn('lesson:'+i,pad(i+1)+'　'+c.zh+'<small>'+state.known.filter(k=>k.startsWith(i+'-')).length+'/'+c.words.length+' 词</small>'+(has('done',i)?icon('done',17):''),'setting')).join('')}`)
+}
+
+function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
+document.addEventListener('change',e=>{
+ const x=e.target,a=x.dataset.select,i=+x.value
+ if(x.id==='importer'){restore(x.files[0]);x.value='';return}
+ if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
+ if(a==='mode')state.mode=i
+ if(a==='speed'){state.speed=rates[i];audio.playbackRate=state.speed}
+ if(a==='gap')state.gap=gaps[i]
+ if(a==='pg'){page=range[0]+i;showPage();return}
+ if(a==='filter'){filter=i;stop()}
+ if(a==='type'||a==='scope'){
+ stop();if(a==='type')listen=!!i;else practiceScope=i
+ resetPractice();listenQuestion()
+ }
+ save();body();updatePlayer()
+ if(panel.open){if(panel.className==='collection')favorites();else if(x.closest('.setting'))settings()}
+})
+document.addEventListener('click',e=>{
+ if(e.target===panel){let b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePanel();return}
+ const b=e.target.closest('[data-do]')
+ if(!b)return
+ const [a,x,y,z]=b.dataset.do.split(':'),i=Number(x)
+ switch(a){
+ case 'volume':if(i!==volume)switchBook(i);return
+ case 'passage':stop();passage=i;return body()
+ case 'jump':return switchBook(i,+y,+z,b.dataset.do.split(':')[4])
+ case 'menu':document.body.classList.toggle('navopen');return
+ case 'expand':expanded=expanded.size?new Set():new Set(volume?[1,2,3,4]:[0,1,2,3,4]);return sidebar()
+ case 'unit':if(expanded.has(i))expanded.delete(i);else expanded.add(i);return sidebar()
+ case 'intro':stop();document.body.classList.remove('navopen');return intro(i)
+ case 'kana':return one('',x)
+ case 'kanaStop':case 'favStop':case 'stop':return stop()
+ case 'kanaAll':return start(kana.slice(introId,introId?3:1).flat(2).filter(Boolean).map(k=>[k[0],k[3],true]),0,true)
+ case 'kanaPages':stop();return introId?pages(26,[26,37]):pages(12,[12,25])
+ case 'lesson':practiceScope=0;return go(i)
+ case 'hit':return go(i,+y,z)
+ case 'home':return go(state.id)
+ case 'tab':practiceScope=0;go(state.id,i);return listenQuestion()
+ case 'backup':return backup()
+ case 'restore':return $('#importer').click()
+ case 'settings':return settings()
+ case 'search':return search()
+ case 'close':return closePanel()
+ case 'stats':return stats()
+ case 'favorites':stop();return favorites()
+ case 'favPlay':return start(favList.map(o=>[o.w[0],o.w[5],true]),0,true)
+ case 'favRead':return one('',favList[i].w[5])
+ case 'done':flip('done',state.id);sidebar();heading();toast(has('done',state.id)?'本课已学完':'已取消学完标记');return
+ case 'pages':return pages(C().pages[0]+(state.tab===1?1:0))
+ case 'pgPrev':page=Math.max(range[0],page-1);return showPage()
+ case 'pgNext':page=Math.min(range[1],page+1);return showPage()
+ case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return
+ case 'title':return start([[C().ja,C().track,true]])
+ case 'all':return start(tracks(),state.mode===3?Math.floor(Math.random()*tracks().length):0,true)
+ case 'play':return start(tracks(),i)
+ case 'prev':case 'next':at=(at+(a==='prev'?-1:1)+queue.length)%queue.length;return playNow()
+ case 'toggle':return pause()
+ case 'hide':state.hide=!state.hide;save();break
+ case 'reveal':b.classList.toggle('revealed');return
+ case 'fav':case 'know':
+ if(filter||panel.open)stop()
+ flip(a==='fav'?'favs':'known',x)
+ if(panel.open)favorites()
+ else if(a==='know')toast(has('known',x)?'已标记掌握':'已取消掌握')
+ break
+ case 'reset':filter=0;break
+ case 'practiceReset':practiceScope=0;resetPractice();listenQuestion();break
+ case 'shuffle':deck=shuffle(deck);idx=0;face=false;break
+ case 'listen':return one('',deck[idx].w[5])
+ case 'flip':face=!face;break
+ case 'back':case 'forward':case 'master':case 'review':
+ if(['master','review'].includes(a)){
+ let k=deck[idx].key
+ if(has('known',k)!==(a==='master'))flip('known',k)
+ if(a==='review'&&deck.length>1){deck.push(deck.splice(idx,1)[0]);idx--}
+ toast(a==='master'?'已掌握':'已移到卡组末尾')
+ }
+ idx=(idx+deck.length+(a==='back'?-1:1))%deck.length;face=false;break
+ case 'answer':{
+ if(quiz.choice>=0)return
+ quiz.choice=i;let o=deck[idx],ok=quiz.options[i]===o.w[4]
+ if(ok)quiz.score++;else quiz.missed.push(o)
+ if(has('wrong',o.key)===ok)flip('wrong',o.key)
+ break}
+ case 'nextQuiz':idx++;setupQuestion();listenQuestion();break
+ case 'restart':resetPractice();listenQuestion();break
+ case 'redo':deck=shuffle(quiz.missed);quiz={score:0,missed:[]};idx=0;setupQuestion();listenQuestion();break
+ }
+ body()
+})
+panel.oncancel=e=>{e.preventDefault();closePanel()}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closePanel();search();return}
+ if(e.key==='Escape'&&!panel.open){document.body.classList.remove('navopen');stop()}
+ if(/INPUT|SELECT/.test(e.target.tagName))return
+ if(panel.open&&panel.className==='reader'&&['ArrowLeft','ArrowRight'].includes(e.key))$('#pageTools button:'+(e.key==='ArrowLeft'?'first-child':'nth-child(3)')).click()
+ if(e.code==='Space'&&!overlaySound&&queue.length){e.preventDefault();pause()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+expanded.add(uid());resetPractice();render()
+if(state.id>3)$('#catalog').scrollTop=$('.selected').offsetTop-120
+
