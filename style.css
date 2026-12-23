@@ -686,3 +686,32 @@ body:has(#lineSeek) main{padding-bottom:165px}
  .entry .zh{flex:1 1 7em;padding:0;text-align:left;font-size:14px}
  .type .pill{padding:2px 6px}
 }
+
+/* Reading guides in the passage and dialogue view */
+.readingBar{flex-wrap:wrap;row-gap:8px}
+.rubySwitch{margin-left:6px;padding:5px 0 5px 6px;gap:8px;white-space:nowrap;color:var(--green);font-size:13px;font-weight:600}
+.rubySwitch i{position:relative;height:19px;width:33px;border-radius:12px;background:#8b9992}
+.rubySwitch i:after{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:white;border-radius:50%}
+.rubySwitch[aria-checked=true] i{background:var(--green)}
+.rubySwitch[aria-checked=true] i:after{left:17px}
+.line.annotated>*{min-width:0}
+.line.annotated .sentence{line-height:2.28;overflow-wrap:anywhere;line-break:strict;max-width:100%}
+.line.annotated b{line-height:2.35;overflow-wrap:anywhere}
+.line ruby,.title ruby{ruby-position:over;ruby-align:center}
+.line rt,.title rt{font-family:var(--jp);font-size:.58em;line-height:1;font-weight:500;color:#497663;letter-spacing:.025em;user-select:none}
+.line b rt{font-size:.7em}
+.title h1:has(ruby){line-height:1.95;overflow-wrap:anywhere}
+.title rt{font-size:.51em}
+@media(max-width:700px){
+ .readingBar{gap:6px}
+ .readingBar .rubySwitch{margin-left:auto;font-size:12px;gap:6px}
+ .readingBar small{margin-left:0}
+ .line.annotated .sentence{line-height:2.42}
+ .line.annotated rt{font-size:.65em}
+ .line.annotated b rt{font-size:.76em}
+ .title rt{font-size:.57em}
+}
+@media(max-width:490px){
+ .readingBar:has(.sections) small{order:1;flex-basis:100%;max-width:none;text-align:left}
+ .readingBar:not(:has(.sections)) small{display:none}
+}

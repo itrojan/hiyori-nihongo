@@ -106,9 +106,27 @@ function sidebar(){
  }).join('')
  $('#stats').innerHTML=btn('stats',icon('chart',17)+'学习进度 <span>'+state.done.length+' / 16 课</span>','progress')+`<div class="bar"><div style="width:${state.done.length*6.25}%"></div></div>`
 }
+const rubyKey='hiyori.furigana'
+let showRuby=loadJSON(rubyKey)!==false
+const speakerKana={"鈴木":[["鈴木","すずき"]],"王小華":[["王小華","おうしょうか"]],"キム":[],"ダニエル":[],"王小華、キム":[["王小華","おうしょうか"]],"店員":[["店員","てんいん"]],"鈴木、ダニエル":[["鈴木","すずき"]],"鈴木、王小華":[["鈴木","すずき"],["王小華","おうしょうか"]],"要点":[["要点","ようてん"]],"職員":[["職員","しょくいん"]],"学生":[["学生","がくせい"]],"注意事項":[["注意","ちゅうい"],["事項","じこう"]],"田中":[["田中","たなか"]],"薬剤師":[["薬剤師","やくざいし"]],"インストラクター":[],"みんな":[],"キム、王小華":[["王小華","おうしょうか"]],"日記":[["日記","にっき"]],"木村":[["木村","きむら"]],"全員":[["全員","ぜんいん"]],"先輩":[["先輩","せんぱい"]],"店長":[["店長","てんちょう"]],"通行人":[["通行人","つうこうにん"]],"男":[["男","おとこ"]],"女":[["女","おんな"]],"記者":[["記者","きしゃ"]],"受付の人":[["受付","うけつけ"],["人","ひと"]],"吉田":[["吉田","よしだ"]],"中村課長":[["中村","なかむら"],["課長","かちょう"]],"佐藤部長":[["佐藤","さとう"],["部長","ぶちょう"]],"橋口":[["橋口","はしぐち"]],"山本":[["山本","やまもと"]],"係りの人":[["係","かか"],["人","ひと"]],"日時":[["日時","にちじ"]],"送信者":[["送信者","そうしんしゃ"]],"宛先":[["宛先","あてさき"]],"場所":[["場所","ばしょ"]],"小野":[["小野","おの"]],"代理店の人":[["代理店","だいりてん"],["人","ひと"]],"小林":[["小林","こばやし"]],"岩本":[["岩本","いわもと"]]}
+// Keep reading guides out of the original text used by playback and search.
+function withKana(text,readings){
+ if(!showRuby||!readings?.length)return wbEsc(text)
+ let html='',offset=0
+ for(const [word,kana] of readings){
+  const at=text.indexOf(word,offset)
+  if(at<0)return wbEsc(text)
+  html+=wbEsc(text.slice(offset,at))+'<ruby>'+wbEsc(word)+'<rt>'+wbEsc(kana)+'</rt></ruby>'
+  offset=at+word.length
+ }
+ return html+wbEsc(text.slice(offset))
+}
+function rubyControl(){
+ return `<button type="button" class="rubySwitch" data-do="ruby" role="switch" aria-checked="${showRuby}" aria-label="假名注音">假名注音<i aria-hidden="true"></i></button>`
+}
 function heading(){
  let c=C()
- $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
+ $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
  $('#tabs').innerHTML=[0,1,2,5,3,4].map(i=>btn('tab:'+i,icon(symbols[i],19)+tabs[i]+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
 }
 function choices(act,names,current,cls='',prefix='',label='选项'){
@@ -176,10 +194,10 @@ function texts(){
  volume===1&&state.id===2?'<div class="contextNote">本课反映教材编写时的社会背景，文中年龄和制度表述仅供语言学习。</div>':''
  const title=volume?`<div class="sections" role="group" aria-label="课文播放范围">${['全部','短文','会话'].map((v,i)=>`<button data-do="passage:${i}" aria-pressed="${i===passage}">${v}</button>`).join('')}</div>`:icon('chat',17)+C().scene
  const pg=readingPage()-(volume?21:9)
- const heading=`<div class="scene">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small></div>`
+ const heading=`<div class="scene readingBar">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small>${rubyControl()}</div>`
  return tools()+heading+note+current.map(({row:[name,ja,zh],num},i)=>{
  const start=volume&&name!=='课文'&&(i?current[i-1].row[0]==='课文':volume>=2)
- return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line" data-track="${i}" id="t${num}">${speak(i)}<b>${name==='课文'?'短文 '+pad(num+1):name}</b><div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
+ return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line${showRuby?' annotated':''}" data-track="${i}" id="t${num}">${speak(i)}<b lang="ja">${name==='课文'?'短文 '+pad(num+1):withKana(name,speakerKana[name])}</b><div><button type="button" lang="ja" data-do="play:${i}" class="sentence" aria-label="${wbEsc(ja)}">${withKana(ja,C().furigana?.[num])}</button><div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
  }).join('')
 }
 function grammar(){
@@ -455,6 +473,16 @@ document.addEventListener('click',e=>{
  case 'sample':return one('',x)
  case 'wordPage':stop();return pages(i)
  case 'extraPage':stop();return pages(C().extraPage)
+ case 'ruby':{
+  const before=b.getBoundingClientRect().top
+  showRuby=!showRuby
+  try{localStorage.setItem(rubyKey,JSON.stringify(showRuby))}catch{}
+  heading();body()
+  const toggle=$('.rubySwitch')
+  toggle.focus({preventScroll:true})
+  window.scrollBy(0,toggle.getBoundingClientRect().top-before)
+  return
+ }
  case 'passage':stop();passage=i;return body()
  case 'jump':return switchBook(i,+y,+z,b.dataset.do.split(':')[4])
  case 'menu':document.body.classList.toggle('navopen');return
