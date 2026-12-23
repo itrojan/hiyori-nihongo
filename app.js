@@ -433,6 +433,7 @@ document.addEventListener('click',e=>{
  const group=state.tab===0?wordScope:state.tab>=3&&practiceScope>=4?practiceScope-3:0
  practiceScope=(i===3||i===4)&&group?group+3:0
  go(state.id,i)
+ if(i===5&&$('.pp'))$('#tabs').scrollIntoView({block:'start'})
  if(i===0&&group){wordScope=group;body()}
  return listenQuestion()
  }
@@ -508,7 +509,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 function cleanWork(raw){
  const out={}
  for(const [k,v] of Object.entries(raw||{})){
-  if(/^(?:[0-9]|1[0-5])-(?:src|[wt](?:[0-9]-(?:done|[0-9]{1,2}))?)$/.test(k)&&typeof v==='string'&&v.length<=3000&&v)out[k]=v
+  if(/^(?:[0-9]|1[0-5])-(?:src|[wt](?:[0-9]-(?:done|pos|type|v[0-9]{1,2}|[0-9]{1,2}))?)$/.test(k)&&typeof v==='string'&&v.length<=3000&&v)out[k]=v
  }
  return out
 }
@@ -578,6 +579,7 @@ function wbProgress(c){
 function worksheet(){
  if(typeof exerciseData==='undefined')return '<p class="wbBody">练习目录加载失败，请刷新重试。</p>'
  const c=wbContext(),{src,groups,i,set,d,book,prefix}=c
+ if(!book&&volume===0&&typeof firstPractice!=='undefined')return practicePage(c)
  const done=j=>!!wbGet(src+j+'-done')
  const finished=groups.filter((_,j)=>done(j)).length
  const title=(s,j)=>book?`教材第 ${s[0]} 页`:`${'一二三四五六七八九十'[j]}、${s.title}`
@@ -647,6 +649,284 @@ $('#content').addEventListener('click',e=>{
  if(e.detail===0)row.querySelector('button.wbOption:not(:disabled),.wbUndo:not(:disabled)')?.focus({preventScroll:true})
 })
 
+
+
+// First volume. The old work keys continue to hold the learner's actual answers.
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||panel.open||!$('.pp')||/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return
+ if(/^[1-4]$/.test(e.key))$('.pp [data-pp="pick'+(Number(e.key)-1)+'"]')?.click()
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault();$('.pp [data-pp="'+(e.key==='ArrowLeft'?'prev':'next')+'"]').click()
+ }
+})
+const ppLesson=()=>firstPractice[state.id]
+const ppPrefix=q=>['お.ちゃ','お.かね','お.さけ','お.かし'].includes(q)
+const ppNorm=s=>s.normalize('NFKC').replace(/[\s.,，。、・；;、!?！？]/g,'')
+const ppBtn=(act,text,cls='',attrs='')=>`<button type="button" class="${cls}" data-pp="${act}" ${attrs}>${text}</button>`
+const ppLang=s=>/[\u3040-\u30ff]/.test(s)?'ja':'zh'
+function ppQuestion(s,lang,fill=[]){
+ let k=0
+ return s.split('/').map((x,j)=>{
+  const line=wbEsc(x).replace(/(.)\{(.)\}/g,'<ruby>$1<rt>$2</rt></ruby>').replace(/_/g,()=>`<span class="ppBlank">${wbEsc(fill[k++]||'　')}</span>`)
+  return `<span class="ppLine" lang="${lang}">${s.includes('/')?`<b>${j?'B':'A'}</b>`:''}<span>${line}</span></span>`
+ }).join('')
+}
+function ppHint(i){
+ const n=state.id+1
+ if(i===0)return '选出正确的平假名读音'
+ if(i===1)return '写出下划线部分的汉字'
+ if(i===2&&n===2)return '用平假名写出人数的读法'
+ if(i===2||i===3){
+  if(i===2)return ppLang(ppLesson()[i][0][0])==='ja'?'找出外来语的中文意思':'写出对应的外来语'
+  return ({2:'写出对应的日语星期',4:'写出对应的助数词',5:'用平假名写出月份或日期的读法',7:'选择合适的假名完成句子',8:'写出对应的日语寒暄语',11:'写出动词的て形',12:'写出动词的て形',13:'依次写出て形和ない形',14:'依次写出た形和ない形',15:'写出动词的意志形',16:'写出对应的他动词'})[n]||'写出对应的外来语'
+ }
+ return ['选择正确的答案完成句子','按顺序点选词块，组成完整的句子','将下面的日语翻译成中文','将下面的中文翻译成日语'][i-4]
+}
+function ppStatus(i,j,val){
+ if(!val.trim())return ''
+ const mark=wbGet('w'+i+'-v'+j),[q,a]=ppLesson()[i][j]
+ if(i===4)return val===exerciseData[wbNum()].sets[4].key[j]?'ok':'miss'
+ if(i>=6)return mark==='yes'?'ok':mark==='no'?'miss':mark==='1'?'review':'draft'
+ if(mark!=='1')return 'draft'
+ const opts=(i===5?q:a).split('/')
+ if(i===1){
+  const pieces=q.split('.'),kanji=a.split('・')
+  const whole=pieces.map((s,k)=>k%2?s:kanji[k/2]).join('')
+  if(ppPrefix(q))opts.push('お'+a)
+  else opts.push(whole)
+ }
+ if(i===3&&state.id===7){
+  if(j===1)opts.push('おかえりなさい')
+  if(j===2)opts.push('おはよう')
+  if(j===3)opts.push('おやすみなさい')
+  if(j===5)opts.push('よろしくお願いします','よろしくおねがいします','どうぞよろしくおねがいします')
+ }
+ if(i===2&&state.id===15&&j===0)opts.push('パーティ')
+ if(i===3&&state.id===3)opts.push(['こ','ほん','さつ','まい','だい'][j])
+ if(i===3&&state.id===1)opts.push(['げつ','か','すい','もく','きん','ど','にち','なん'][j]+'ようび')
+ if(i===3&&state.id===12&&j===6)opts.push('来て来ない')
+ if(i===5&&state.id===4&&j===4)opts.push('今朝１５分ぐらい雑誌を読みました')
+ return opts.some(s=>ppNorm(s)===ppNorm(val))?'ok':'miss'
+}
+function ppContext(c=wbContext()){
+ const {i,prefix,values,set}=c
+ const rows=ppLesson()[i]
+ const j=Number(wbGet(prefix+'pos'))||0
+ const pos=Number.isInteger(j)&&rows[j]?j:0
+ const row=rows[pos],v=values[pos],status=values.map((x,k)=>ppStatus(i,k,x))
+ const count=kind=>status.filter(x=>x===kind).length
+ const steps=status.filter(s=>s&&s!=='draft').length
+ const checked=!!status[pos]&&status[pos]!=='draft'
+ const type=wbGet(prefix+'type')==='write'
+ return {...c,rows,pos,row,v,status,steps,checked,type,right:count('ok'),wrong:count('miss'),total:rows.length,ref:i===4?row[+set.key[pos]]:i===5?row[0]+'。':row[1]}
+}
+function ppOptions(c){
+ if(c.i===4)return c.row.slice(1)
+ // Reproducible on both devices; all distractors come from the same exercise.
+ const answers=[...new Set(c.rows.map(r=>r[1]))].filter(x=>x!==c.ref)
+ let seed=(state.id+1)*437+(c.i+1)*131+(c.pos+1)*79
+ const index=n=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
+ const out=[]
+ while(answers.length&&out.length<3)out.push(answers.splice(index(answers.length),1)[0])
+ out.splice(index(out.length+1),0,c.ref)
+ return out
+}
+function ppPicks(c){
+ const options=ppOptions(c)
+ return `<div class="ppChoices ${options.some(x=>x.length>8)||options.some(x=>x.length>5)&&(window.innerWidth<550)?'ppWide':''}">${options.map((x,k)=>{
+  const picked=c.i===4?+c.v===k+1:c.v===x
+  const good=c.i===4?k+1===+c.set.key[c.pos]:x===c.ref
+  const tone=c.checked?(good?'ok':picked?'miss':''):''
+  return ppBtn('pick'+k,`<b>${k+1}</b><span lang="${ppLang(x)}">${ppQuestion(x,ppLang(x))}</span>${tone?icon(good?'check':'close',17):''}`,'ppOpt '+tone,`aria-pressed="${picked}"`)
+ }).join('')}</div>`
+}
+function ppOrder(c){
+ const bank=c.row.slice(1),used=[]
+ let rest=ppNorm(c.v)
+ while(rest){
+  const k=bank.findIndex((t,m)=>!used.includes(m)&&rest.startsWith(ppNorm(t)))
+  if(k===-1)break
+  used.push(k);rest=rest.slice(bank[k].length)
+ }
+ return {bank,used,rest}
+}
+function ppBlocks(c){
+ const {bank,used,rest}=ppOrder(c)
+ return `<div class="ppTray" lang="ja">${rest?wbEsc(c.v):used.length?used.map((k,j)=>ppBtn('take'+j,bank[k],'','title="移除此词"')).join(''):'<span>点选下方词块</span>'}</div>
+ <div class="ppBank" lang="ja">${bank.map((x,k)=>ppBtn('add'+k,x,'',used.includes(k)||rest?'disabled':'')).join('')}</div>
+ <div class="ppRevert">${ppBtn('undo','撤回','',''+(c.v?'':'disabled'))}${ppBtn('clear','清空','',c.v?'':'disabled')}</div>`
+}
+function ppPrompt(c){
+ const {i,row,v,checked,type}=c
+ const q=row[0],select=i===4||i<4&&!type
+ let text=ppQuestion(q,i===7||i===2&&ppLang(q)==='zh'?'zh':'ja',i===4&&checked?c.ref.replace(/\{.\}/g,'').split('・'):[])
+ if(i===1)text=q.split('.').map((t,j)=>(j%2===(ppPrefix(q)?1:0))?`<u>${t}</u>`:t).join('')
+ const head=i!==5?`<div class="ppStem ${i<4&&q.length<12?'ppWord':''}" lang="ja">${text}</div>`:''
+ const fields=select?ppPicks(c):i===5&&!type?ppBlocks(c):i>=6?`<textarea id="ppInput" rows="3" maxlength="600" placeholder="输入你的${i===6?'中文':'日语'}译文" aria-label="我的译文">${wbEsc(v)}</textarea>`:`<input id="ppInput" value="${wbEsc(v)}" aria-label="我的答案" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="150" placeholder="${i===1?'输入下划线部分的汉字':i===5?'输入完整句子':c.ref.includes('・')?'用空格分隔两个答案':'输入你的答案'}">`
+ return head+fields
+}
+function ppAudio(c){
+ if(c.i>3||!c.checked)return
+ const q=c.row[0].replaceAll('.','')
+ return C().words.find(w=>w[5]&&(w[0]===q||w[1]===q||w[0]===c.ref&&c.i===2))?.[5]
+}
+function ppFeedback(c){
+ const code=c.status[c.pos]
+ if(!c.checked)return ''
+ const right=code==='ok'
+ const label=c.i>=6?'参考译文':right?'回答正确':c.i===4?'正确答案':'参考答案'
+ const answer=c.i>=6?ppQuestion(c.ref,c.i===6?'zh':'ja'):ppQuestion(c.ref.replaceAll('/',' 或 '),'ja')
+ const rate=c.i>=6?`<div class="ppRate">${ppBtn('no','再练一次',code==='miss'?'miss':'')}${ppBtn('yes',icon('check',15)+'已掌握',right?'ok':'')}</div>`:''
+ return `<div class="ppFeedback ${code}" role="status"><strong>${icon(right?'done':code==='miss'?'loop':'book',16)}${label}</strong><div>${answer}</div>${ppAudio(c)?ppBtn('hear',icon('audio',18),'','aria-label="听单词发音"'):''}${rate}</div>`
+}
+
+function ppSheet(c){
+ const {i,total,steps,right,wrong,status,pos}=c
+ const legend=[['ok',i>=6?'已掌握':'答对'],['miss','待复习'],['draft','草稿'],['','未答']]
+ const missing=status.findIndex(s=>!s||s==='draft')
+ const reviewed=status.filter(s=>s==='review').length
+ return `<section class="ppSide">
+ <div class="ppSideTop"><b>答题卡</b><span>${steps} / ${total}</span></div>
+ <div class="ppBar"><i style="width:${100*steps/total}%"></i></div>
+ <div class="ppNumbers">${status.map((s,j)=>ppBtn('goto'+j,j+1,s,`aria-label="第 ${j+1} 题，${legend.find(x=>x[0]===s)?.[1]||'已核对'}" ${pos===j?'aria-current="step"':''}`)).join('')}</div>
+ <div class="ppLegend">${legend.filter(([k])=>k!=='draft'||status.includes(k)).map(([k,t])=>`<span class="${k}">${t} ${status.filter(x=>x===k).length}</span>`).join('')}${reviewed?`<span class="review">已核对 ${reviewed}</span>`:''}</div>
+ <div class="ppShort">${wrong?ppBtn('miss',icon('loop',15)+'复习错题'):''}${missing>=0?ppBtn('skip','跳到未答'+icon('right',14)):''}</div>
+ </section>`
+}
+function practicePage(raw,redo=false){
+ const c=ppContext(raw)
+ if(redo){c.v='';c.checked=false}
+ const {i,set,groups,prefix,pos,total,checked,v,type}=c
+ const done=j=>!!wbGet('w'+j+'-done')
+ const answered=groups.reduce((tot,g,k)=>tot+Array.from({length:g.count},(_,idx)=>!!wbGet('w'+k+'-'+idx).trim()).filter(Boolean).length,0)
+ const mode=i<4||i===5?`<div class="ppMode">${ppBtn('tap',i===5?'拼句':'点选','',`aria-pressed="${!type}"`)}${ppBtn('type','输入','',`aria-pressed="${type}"`)}</div>`:''
+ const hint=ppHint(i).replace('选出',type?'写出':'选出').replace('写出',!type&&i<4?'选出':'写出').replace('按顺序点选词块，组成完整的句子',type?'按正确顺序输入完整句子':'按顺序点选词块，组成完整的句子')
+ const isCheck=i!==4&&(type||i>=5)&&!checked
+ const last=pos===total-1
+ const label=!last?'下一题':c.steps<total-(!checked?1:0)?'继续未答':i<7?'下一组':'本课小结'
+ const role=i>=6?'对照译文':'检查答案'
+ return `<section class="worksheet pp">
+ <div class="wbTop"><div class="wbSwitch">${wbButton('src','配套练习册','','data-src="w" aria-pressed="true"')}${wbButton('src','教材练习','','data-src="t" aria-pressed="false"')}</div>
+ <button type="button" class="ppTotal" data-pp="summary" title="查看本课小结">本课已答 <b>${answered}</b> / ${groups.reduce((t,g)=>t+g.count,0)}${icon("right",13)}</button></div>
+ <div class="ppLayout"><section class="ppStage">
+ <div class="ppHead"><label class="ppSelect"><select aria-label="选择练习题型">${groups.map((s,k)=>`<option value="${k}" ${i===k?'selected':''}>${'一二三四五六七八'[k]}、${s.title}${done(k)?'　✓':''}</option>`).join('')}</select>${icon('down',15)}</label>${mode}</div>
+ <div class="ppInfo"><span>${pad(pos+1)} <small>/ ${pad(total)}</small></span><span>${hint}</span></div>
+ ${ppPrompt(c)}
+ ${i===5&&type?`<p class="ppPool" lang="ja">${c.row.slice(1).join('　')}</p>`:''}
+ ${ppFeedback(c)}
+ <div class="ppActions">${ppBtn('prev',icon('left',16)+'上一题','outline',!pos&&!i?'disabled':'')}
+ ${i!==4||checked?ppBtn('peek',checked?'重新作答':'看答案','ppPeek'):''}
+ ${isCheck?ppBtn('verify',role,'primary',v.trim()?'':'disabled'):''}
+ ${ppBtn('next',label+icon('right',16),isCheck?'outline':'primary')}</div>
+ </section>
+ <div class="ppRail">${ppSheet(c)}
+ <div class="ppOther">${ppBtn('original',icon('book',16)+'查看原题')}  ${ppBtn('group','下一组'+icon('right',15),'',i===7?'hidden':'')}</div>
+ ${ppBtn('complete',icon('done',16)+(done(i)?'本组已完成':'标记本组完成'),'ppComplete',`aria-pressed="${done(i)}"`)}
+ </div></div>
+ </section>`
+}
+function ppDraw(scroll=false,redo=false){
+ const el=$('.pp')
+ el.outerHTML=practicePage(wbContext(),redo)
+ if(redo)$('.pp').dataset.redo='1'
+ if(scroll&&($('.pp').getBoundingClientRect().top<50||$('.pp').getBoundingClientRect().top>180))$('.pp').scrollIntoView({block:'start'})
+}
+function ppSave(c,v,mark){
+ const k=state.id+'-'+c.prefix
+ for(const [field,value] of [[k+c.pos,v],[k+'v'+c.pos,mark]]){
+  if(value)state.work[field]=value
+  else delete state.work[field]
+ }
+ if(v&&mark&&ppContext().steps===c.total)state.work[k+'done']='1'
+ if(!mark&&c.i!==4)delete state.work[k+'done']
+ save()
+}
+function ppSummary(c){
+ modal('本课练习',c.groups.map((g,i)=>{
+  const states=ppContext({...c,i,set:g,prefix:'w'+i+'-',values:Array.from({length:g.count},(_,j)=>wbGet('w'+i+'-'+j))})
+  return ppBtn('group'+i,`<b>${i+1}　${g.title}</b><span>${states.steps} / ${g.count}${states.wrong?'　待复习 '+states.wrong:''}</span>`,'ppSummary')
+ }).join(''),'ppDialog')
+}
+function ppOriginal(c,answers=false){
+ const f=answers?'a'+c.i:c.i===4?'q4-'+c.pos:'q'+c.i
+ zoom=window.innerWidth<640?1.65:1
+ modal(answers?'原书答案':c.set.title+' · 原题',`<div id="pageTools">${ppBtn(answers?'original':'sourcekey',answers?'看原题':'原书答案','outline')}${ib('minus','minus','缩小')}${ib('plus','zoom','放大')}</div><div id="paper"><img src="exercises/${wbNum()}/${f}.webp" alt="练习册原页" style="width:${zoom*100}%"></div>`,'reader workView')
+}
+$('#content').addEventListener('input',e=>{
+ if(e.target.id!=='ppInput')return
+ delete $('.pp').dataset.redo
+ const c=ppContext()
+ ppSave(c,e.target.value,'')
+ $('.ppFeedback')?.remove()
+ const fresh=ppContext()
+ $('.ppSide').outerHTML=ppSheet(fresh)
+ const t=document.createElement('template')
+ t.innerHTML=practicePage(fresh)
+ for(const selector of ['.ppTotal','.ppActions','.ppComplete'])$(selector).replaceWith(t.content.querySelector(selector))
+})
+$('#content').addEventListener('keydown',e=>{
+ if(e.target.id!=='ppInput'||e.key!=='Enter'||e.isComposing||e.keyCode===229)return
+ if(e.target.tagName==='TEXTAREA'&&!e.ctrlKey&&!e.metaKey)return
+ e.preventDefault()
+ const button=$('.pp [data-pp="verify"]')||$('.pp [data-pp="next"]')
+ button.click()
+})
+$('#content').addEventListener('change',e=>{
+ if(!e.target.matches('.ppSelect select'))return
+ wbPut('w',e.target.value);ppDraw(true)
+})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pp]')
+ if(!b||!$('.pp'))return
+ const c=ppContext()
+ if($('.pp').dataset.redo){c.v='';c.checked=false}
+ const {pos,i,v,prefix,total,checked}=c
+ const [,act,num]=b.dataset.pp.match(/^([a-z]+)(\d*)$/)
+ const k=Number(num)
+ function move(j,redo=false){wbPut(prefix+'pos',String(j));ppDraw(true,redo)}
+ function group(g){closePanel();wbPut('w',String(g));ppDraw(true)}
+ function submit(text,mark='1'){ppSave(c,text,mark);ppDraw()}
+ function jump(miss){
+  for(let offset=1;offset<=total;offset++){
+   const j=(pos+offset)%total,s=c.status[j]
+   if(miss?s==='miss':!s||s==='draft')return move(j,miss)
+  }
+ }
+ switch(act){
+  case 'pick':return submit(i===4?String(k+1):ppOptions(c)[k])
+  case 'tap':case 'type':wbPut(prefix+'type',act==='type'?'write':'');ppDraw();return
+  case 'prev':return pos?move(pos-1):group(i-1)
+  case 'next':if(pos<total-1)return move(pos+1)
+   if(c.steps<total){
+    if(c.steps===total-1&&!checked)return i<7?group(i+1):ppSummary(c)
+    return jump(false)
+   }
+   return i<7?group(i+1):ppSummary(c)
+  case 'skip':case 'miss':return jump(act==='miss')
+  case 'goto':return move(k)
+  case 'group':return group(num?k:i+1)
+  case 'summary':return ppSummary(c)
+  case 'complete':wbPut(prefix+'done',wbGet(prefix+'done')?'':'1');ppDraw();return
+  case 'verify':return submit(v)
+  case 'hear':return one('',ppAudio(c))
+  case 'yes':case 'no':return submit(v,act)
+  case 'peek':
+   if(checked)return ppDraw(true,true)
+   if($('.ppReveal')){$('.ppReveal').remove();b.textContent='看答案';return}
+   $('.ppActions').insertAdjacentHTML('beforebegin',`<div class="ppFeedback ppReveal review"><strong>参考答案</strong><div>${ppQuestion(c.ref.replaceAll(i<4?'/':'／',' 或 '),'ja')}</div></div>`)
+   b.textContent='收起答案';return
+  case 'sourcekey':case 'original':return ppOriginal(c,act==='sourcekey')
+  case 'undo':case 'clear':case 'take':case 'add':{
+    const {bank,used}=ppOrder(c)
+    if(act==='add')used.push(k)
+    if(act==='take')used.splice(k,1)
+    if(act==='undo')used.pop()
+    if(act==='clear')used.length=0
+    return submit(used.map(j=>bank[j]).join(''),'')
+  }
+ }
+}
+)
 
 expanded.add(uid());resetPractice();render()
 if(state.id>3)$('#catalog').scrollTop=$('.selected').offsetTop-120

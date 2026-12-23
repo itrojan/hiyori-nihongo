@@ -498,3 +498,109 @@ body:has(#lineSeek) main{padding-bottom:165px}
 }
 @media(max-width:555px){#tabs .tab svg{display:none}#tabs .tab{font-size:14px;padding-inline:0}}
 @media(max-width:370px){.wbFoot span,.wbDone progress{display:none}.wbFields{grid-template-columns:1fr}.wbSwitch button{padding:5px 7px}}
+
+.pp{--red:#a2442b;--rose:#fff0ea;font-variant-numeric:tabular-nums}
+.pp button[hidden]{display:none}
+.pp .wbTop{padding:13px 24px}
+.ppTotal{font-size:13px;color:#63776e}
+.ppTotal b{font-size:16px;color:var(--green)}
+.ppLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(238px,22vw,300px)}
+.ppStage{min-width:0;padding:24px clamp(22px,3vw,48px) 28px}
+.ppHead,.ppInfo,.ppActions,.ppSideTop,.ppOther,.ppLegend,.ppShort,.ppFeedback,.ppRate,.ppRevert,.ppMode{display:flex;align-items:center;gap:10px}
+.ppHead,.ppSideTop,.ppOther,.ppShort{justify-content:space-between}
+.ppSelect{position:relative;display:flex;align-items:center;min-width:0;max-width:100%}
+.ppSelect select{cursor:pointer;appearance:none;width:auto;max-width:100%;font-size:17px;font-weight:650;line-height:34px;padding:0 25px 0 0;color:var(--strong)}
+.ppSelect svg{position:absolute;right:4px;pointer-events:none}
+.ppMode{border:1px solid #dbe6df;padding:3px;border-radius:10px;gap:0;color:#65766d;font-size:13px;flex-shrink:0}
+.ppMode button{padding:4px 14px;border-radius:7px}
+.ppMode [aria-pressed=true]{background:var(--mint);color:var(--strong);font-weight:650}
+.ppInfo{color:#687c73;margin:17px 0 8px;line-height:1.5}
+.ppInfo>span:first-child{background:#eff6f1;border-radius:6px;padding:3px 8px;color:var(--green);font-weight:650;white-space:nowrap}
+.ppInfo small{font-weight:400;font-size:12px}
+.ppStem{font:500 22px/1.9 var(--jp);margin:24px 0 29px;overflow-wrap:anywhere}
+.ppWord{display:grid;place-items:center;min-height:112px;position:relative;background:#f6f9f5;border-radius:13px;overflow:hidden;margin:18px 0;font-size:35px;letter-spacing:.06em;padding:16px;text-align:center}
+.ppWord:before,.ppWord:after{content:'';position:absolute;pointer-events:none;opacity:.49;bottom:0;right:0;width:113px;height:86px;background:repeating-radial-gradient(circle at 100% 114%,transparent 0 8px,#d4e7d9 9px 10px,transparent 11px 13px);mask-image:linear-gradient(135deg,transparent 35%,black)}
+.ppWord:after{transform:rotate(180deg);left:0;top:0}
+.ppWord u{text-decoration-color:#d88558;text-underline-offset:7px;text-decoration-thickness:2px}
+.ppLine{display:flex;align-items:baseline;gap:9px}
+.ppLine>b{font:600 13px/25px system-ui;background:#e6f1eb;color:var(--green);width:25px;flex-shrink:0;text-align:center;border-radius:50%}
+.ppLine+.ppLine{margin-top:10px}
+.ppBlank{display:inline-block;min-width:3em;border-bottom:2px solid #75aa89;line-height:1.35;text-align:center;color:var(--green);padding:0 5px;margin:0 4px}
+.ppChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ppWide{grid-template-columns:1fr}
+.ppOpt{min-height:58px;padding:10px 16px;border-radius:12px;border:1px solid #dce6df;justify-content:flex-start;gap:13px;font:500 17px/1.55 var(--jp);text-align:left;overflow-wrap:anywhere}
+.ppOpt b{flex-shrink:0;border-radius:7px;width:26px;text-align:center;background:#f0f3ef;color:#697a71;font:600 13px/26px system-ui}
+.ppOpt svg{margin-left:auto;flex-shrink:0}
+@media(hover:hover){.ppOpt:hover,.ppBank button:not(:disabled):hover,.ppNumbers button:hover{border-color:#549a7f;background:#f3faf6}}
+.pp button.ok,.ppFeedback.ok{background:#e7f6ed;border-color:#76b598;color:var(--strong)}
+.pp button.miss,.ppFeedback.miss{background:var(--rose);border-color:#e7a891;color:var(--red)}
+.ppOpt.ok b{background:var(--green);color:white}
+.ppOpt.miss b{background:#c46646;color:white}
+.ppActions{margin-top:24px;border-top:1px solid var(--border);padding-top:19px;justify-content:flex-end}
+.ppActions button:first-child{margin-right:auto}
+.ppActions button{height:41px;font-size:14px;gap:4px}
+.ppPeek,.ppRevert button{color:#5a7367;padding:0 9px}
+.ppFeedback{font-size:14px;border-radius:10px;min-width:0;flex-wrap:wrap;background:#f3f7f3;padding:12px 15px;margin-top:18px}
+.ppFeedback strong{display:flex;align-items:center;gap:6px;font-size:13px}
+.ppFeedback>div{font:16px/1.7 var(--jp);overflow-wrap:anywhere}
+.ppFeedback>button{margin-left:auto}
+.ppRate{width:100%;justify-content:flex-end}
+.ppRate button{border:1px solid var(--border);font-size:13px;padding:6px 12px;border-radius:9px;background:white;color:var(--text)}
+.ppRail{padding:26px 22px;background:#fafbf9;border-left:1px solid var(--border)}
+.ppSideTop b{font-size:16px}
+.ppSideTop span{color:var(--green);font-size:13px;font-weight:600}
+.ppBar{background:#e5ebe6;height:5px;border-radius:6px;margin:12px 0 20px;overflow:hidden}
+.ppBar i{display:block;height:100%;background:#45956e;border-radius:6px}
+.ppNumbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ppNumbers button{height:35px;color:#5d7067;border:1px solid #dee6df;border-radius:8px;background:white;font-size:14px;font-weight:500}
+.ppNumbers [aria-current]{outline:2px solid var(--green);outline-offset:1px;color:var(--green)}
+.ppNumbers .draft{background:#fff5d9;color:#895d18;border-color:#e7d6a7}
+.ppNumbers .review{background:#dfedf5;color:#326897}
+.ppLegend{font-size:12px;color:#66796e;gap:6px 12px;flex-wrap:wrap;margin:18px 0 8px}
+.ppLegend span:before{content:'';display:inline-block;width:8px;height:8px;background:#dce4df;border-radius:50%;margin-right:5px}
+.ppLegend .ok:before{background:#559773}.ppLegend .miss:before{background:#de805f}.ppLegend .draft:before{background:#dcb961}.ppLegend .review:before{background:#80aeca}
+.ppShort button,.ppOther button{font-size:13px;min-height:37px;color:var(--green);gap:4px}
+.ppOther{border-top:1px solid var(--border);padding:10px 0;margin-top:12px}
+.ppComplete{width:100%;color:var(--green);height:39px;border-radius:9px;background:white;border:1px solid #cddfd4;font-size:13px}
+.ppComplete[aria-pressed=true]{background:var(--mint)}
+.ppSummary{display:flex;width:100%;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.ppTray,.ppBank{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px}
+.ppTray{padding:15px;background:#f4f8f4;border-radius:12px;min-height:78px;align-items:center;overflow-wrap:anywhere}
+.ppTray span{color:#798b80}
+.ppBank button,.ppTray button{font:16px/1.6 var(--jp);padding:8px 13px;border-radius:9px;background:white;border:1px solid #d7e3d9;box-shadow:0 2px #e5ece6}
+.ppTray button{background:var(--green);color:white}
+.ppRevert{justify-content:flex-end;margin-top:12px}
+.ppPool{color:#587063;font-size:16px}
+#ppInput{width:100%;border:1px solid #ccdbd1;border-radius:12px;padding:15px 17px;resize:vertical;color:var(--text);background:white;font:18px/1.65 var(--jp)}
+#ppInput::placeholder{font-size:15px;color:#809189}
+@media(max-width:1110px){
+.ppStage{padding:19px 20px}.ppRail{padding:20px 16px}.ppOpt{padding:11px 10px;gap:8px;font-size:16px}
+.ppActions{gap:6px}.ppActions button{padding:0 9px;font-size:13px}
+}
+@media(max-width:1020px) and (min-width:801px), (max-width:745px){
+.ppLayout{display:block}.ppRail{border-left:0;border-top:1px solid var(--border)}
+.ppNumbers{grid-template-columns:repeat(auto-fit,minmax(34px,1fr))}
+.ppBar{margin:10px 0 15px}.ppOther{margin-top:6px}
+}
+@media(max-width:570px){
+.pp .wbTop{padding:11px;gap:5px}.ppTotal,.ppTotal b{font-size:11px}
+.ppMode button{padding:4px 11px}
+.ppStage{padding:14px 14px 17px}.ppSelect select{font-size:16px}
+.ppInfo{font-size:13px;margin:12px 0}
+.ppStem{font-size:19px;line-height:1.8;margin:16px 0 20px}
+.ppWord{min-height:98px;font-size:29px;margin:13px 0 15px}
+.ppChoices{gap:9px}.ppOpt{min-height:52px;gap:7px;padding:10px 9px}
+.ppOpt b{width:21px;line-height:23px;font-size:12px}
+.ppOpt svg{display:none}.ppActions{margin-top:17px;padding-top:15px}
+.ppActions button{padding:0 8px;gap:1px;white-space:nowrap}
+.ppNumbers{grid-template-columns:repeat(7,1fr)}
+.ppBank button,.ppTray button{font-size:15px;padding:7px 10px}
+.ppFeedback{margin-top:12px}.ppFeedback>div{font-size:15px}
+.ppShort button,.ppOther button{min-height:41px}
+}
+@media(max-width:390px){.ppActions button{padding:0 6px;font-size:12px}.ppActions button svg{display:none}.pp .wbSwitch button{padding:5px 7px}.ppSideTop b{font-size:15px}.ppNumbers{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:350px){.ppActions{gap:3px}.ppStage{padding:12px 10px}.ppChoices{grid-template-columns:1fr}.pp .wbSwitch button{font-size:12px}.ppSelect select{font-size:14px}}
+#tabs{scroll-margin-top:var(--head)}
+.ppTotal{gap:4px;white-space:nowrap}
+.ppTotal:hover{text-decoration:underline}
+@media(max-width:370px){.ppTotal svg{display:none}.ppTotal{font-size:10px;gap:2px}}
