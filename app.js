@@ -373,7 +373,11 @@ document.addEventListener('click',e=>{
  case 'tab':practiceScope=0;go(state.id,i);return listenQuestion()
  case 'backup':return backup()
  case 'restore':return $('#importer').click()
- case 'account':return account?account.open():toast('账号服务还在加载，请稍后重试')
+ case 'account':
+  if(account)return account.open()
+  toast('正在加载账号服务…')
+  if(typeof loadAccount==='function')loadAccount().then(()=>account?.open())
+  return
  case 'settings':return settings()
  case 'search':return search()
  case 'close':return closePanel()

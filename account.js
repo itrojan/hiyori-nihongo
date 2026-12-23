@@ -285,6 +285,7 @@ window.addEventListener('storage',e=>{
  if(user&&e.key===loginKey&&!e.newValue)changeUser(null)
 })
 account={id:()=>user?.id,signedIn:()=>!!user,save:capture,paint,open}
+paint()
 if(!cfg||!window.HiyoriAuth)return
 auth=new HiyoriAuth.AuthClient({
  url:cfg.url+'/auth/v1',headers:{apikey:cfg.key},storageKey:loginKey,
