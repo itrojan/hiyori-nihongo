@@ -1041,7 +1041,7 @@ function requestDrillAudio(n){
  drillPending.add(n)
  drillErrors.delete(n)
  const script=document.createElement('script')
- script.src='practice-voice/'+n+'.js?v=practiceaudio14'
+ script.src='practice-voice/'+n+'.js?v=practiceaudio15'
  script.onload=script.onerror=()=>{
   script.remove()
   drillPending.delete(n)
