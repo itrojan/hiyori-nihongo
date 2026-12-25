@@ -795,7 +795,11 @@ const ppLang=s=>/[\u3040-\u30ff]/.test(s)?'ja':'zh'
 // Only pass Japanese sentence fields to the guide lookup. A reading test, a
 // kanji answer bank and the underlined text in writing questions must stay bare.
 function ppGuides(c){
- if(c.book||typeof sentenceKana==='undefined')return false
+ if(typeof sentenceKana==='undefined')return false
+ if(c.book){
+  if(c.kind==='read'||!sentenceKana.textbook?.[wbNum()]?.[c.i])return false
+  return c.row[4]!=='变形表'||/[一-龥々]/.test(c.row[0]+c.ref)
+ }
  if(c.kind==='form')return [102,104,107,108].includes(wbNum())||wbNum()>=111
  if(c.kind==='write')return /[一-龥々]/.test(c.row[0])
  return ['mc','fill','sort','pair','star','cn','jp','tr','error'].includes(c.kind)
@@ -907,8 +911,9 @@ function ppPicks(c){
   const picked=ppChoice(c.kind)?+c.v===k+1:c.v===x
   const good=ppChoice(c.kind)?k+1===+c.set.key[c.pos]:x===c.ref
   const tone=c.checked?(good?'ok':picked?'miss':''):''
-  const guide=ppGuideOptions(c),lang=guide?'ja':ppLang(x)
-  return ppBtn('pick'+k,`<b>${k+1}</b><span lang="${lang}">${ppQuestion(x.replaceAll('/',' 或 '),lang,[],guide)}</span>${tone?icon(good?'check':'close',17):''}`,'ppOpt '+tone,`aria-pressed="${picked}"`)
+  const guide=!c.book&&ppGuideOptions(c),lang=c.book||guide?'ja':ppLang(x)
+  const option=c.book?tbExpression(c,x):ppQuestion(x.replaceAll('/',' 或 '),lang,[],guide)
+  return ppBtn('pick'+k,`<b>${k+1}</b><span lang="${lang}">${option}</span>${tone?icon(good?'check':'close',17):''}`,'ppOpt '+tone,`aria-pressed="${picked}"`)
  }).join('')}</div>`
 }
 function ppOrder(c){
@@ -950,13 +955,44 @@ function ppStar(c){
  const slots=order.map((k,i)=>`<span class="ppSlot ${i===index?'ppStar':''}">${c.checked?ppJapanese(c.row[k]):i===index?'★':'　'}</span>`).join('')
  return ppQuestion(c.row[0],'ja',[],true,slots)
 }
+// Index only the current textbook group. Choices are shuffled, and a
+// conjugation table can present the same forms in several different orders.
+const tbGuideCache=new WeakMap()
+function tbJapanese(c,text,variants=false){
+ const display=variants?text.replaceAll('/',' 或 '):text
+ if(!ppGuides(c))return wbEsc(display)
+ let index=tbGuideCache.get(c.set)
+ if(!index){
+  const [examples,rows]=sentenceKana.textbook[wbNum()][c.i]
+  index=new Map()
+  const add=(key,ids)=>{if(ids?.length)index.set(key,ids)}
+  examples.forEach((parts,j)=>{
+   c.set.examples[j]?.split('\n\n人物资料\n').forEach((part,k)=>add(part,parts[k]))
+  })
+  c.rows.forEach(([q,a,,,label],j)=>{
+   const [prompt,answers]=rows[j]||[[],[]]
+   add(q,prompt)
+   const parts=label==='变形表'?a.split('・'):[a]
+   parts.forEach((part,k)=>add(part,answers[k]))
+  })
+  tbGuideCache.set(c.set,index)
+ }
+ const ids=index.get(text)
+ return ids?withKana(display,ids.map(i=>sentenceKana.terms[i]),true):wbEsc(display)
+}
+function tbExpression(c,text,answer=false){
+ if(c.row[4]==='变形表'){
+  return text.split('・').map(part=>'<span class="tbForm">'+tbJapanese(c,part)+'</span>').join(answer?'　／　':'・')
+ }
+ return tbJapanese(c,text,true)
+}
 function ppPassage(c){
  const text=c.set.examples[c.row[3]]
  let index=0
- return wbEsc(text).replace(/_/g,()=>{
+ return tbJapanese(c,text).replace(/_/g,()=>{
   const j=index++,here=j===c.pos,solved=c.status[j]==='ok'||c.status[j]==='miss'
   const show=here?c.checked:solved
-  const label=show?wbEsc(c.rows[j][1]):'（'+(j+1)+'）'
+  const label=show?tbJapanese(c,c.rows[j][1]):'（'+(j+1)+'）'
   return ppBtn('goto'+j,label,'tbGap'+(here?' currentGap':''),`aria-label="第 ${j+1} 空"${here?' aria-current="step"':''}`)
  })
 }
@@ -966,17 +1002,19 @@ function ppSample(c){
  if(!example)return ''
  const table=c.row[4]==='变形表'
  const [text,people]=example.split('\n\n人物资料\n')
- const facts=people?`<details class="tbFacts"><summary>人物资料</summary><div lang="ja">${wbEsc(people)}</div></details>`:''
- return `<div class="tbSample"><b>${table?'填写顺序':'例句'}</b><div lang="${table?'zh':'ja'}">${wbEsc(text).replaceAll(' → ','<span class="tbArrow"> → </span>')}</div>${facts}</div>`
+ const facts=people?`<details class="tbFacts"><summary>人物资料</summary><div lang="ja">${tbJapanese(c,people)}</div></details>`:''
+ return `<div class="tbSample"><b>${table?'填写顺序':'例句'}</b><div lang="${table?'zh':'ja'}">${(table?wbEsc(text):tbJapanese(c,text)).replaceAll(' → ','<span class="tbArrow"> → </span>')}</div>${facts}</div>`
 }
 function ppPrompt(c){
  const {kind:t,row,v,checked,type}=c
  if(t==='pair')return ppPairs(c)
  const q=row[0],select=ppChoice(t)||(ppWord(t)||t==='mimic')&&!type
- const guide=ppGuides(c)&&(ppReview(t)?t==='error'||ppChinese(c):t!=='write'&&!(t==='form'&&[102,108].includes(wbNum())))
+ const guide=!c.book&&ppGuides(c)&&(ppReview(t)?t==='error'||ppChinese(c):t!=='write'&&!(t==='form'&&[102,108].includes(wbNum())))
  const lang=guide||c.book||t==='read'||t==='write'||t==='meaning'||t==='error'||ppChinese(c)?'ja':ppReview(t)||t==='kat'?'zh':ppLang(q)
  const fill=checked&&(t==='mc'||t==='fill')?c.ref.split('/')[0].split(/[・；]/):[]
- let text=t==='cloze'?ppPassage(c):t==='star'?ppStar(c):ppQuestion(q,lang,fill,guide)
+ let text
+ if(c.book)text=t==='cloze'?ppPassage(c):'<span>'+tbJapanese(c,q)+'</span>'
+ else text=t==='star'?ppStar(c):ppQuestion(q,lang,fill,guide)
  if(t==='write')text='<span>'+q.split('.').map((s,j)=>s&&j%2===(ppPrefix(q)?1:0)?`<u>${wbEsc(s)}</u>`:ppJapanese(s)).join('')+'</span>'
  const word=ppWord(t)&&t!=='fill'&&t!=='cloze'&&q.length<12
  const head=t==='sort'?'':ppSample(c)+`<div class="ppStem ${word?'ppWord':t==='cloze'?'tbPassage':''}" lang="${lang}">${text}</div>`
@@ -996,8 +1034,8 @@ function ppAudio(c){
 }
 function ppAnswer(c){
  if(c.book){
-  const answer=c.ref.replaceAll('/',' 或 ').replaceAll('・',c.row[4]==='变形表'?'　／　':'・')
-  return `<span class="tbAnswer" lang="ja">${wbEsc(answer)}</span>${c.row[5]?'<small class="tbGenerated">补充示范 · 原书未列答案</small>':''}`
+  const answer=tbExpression(c,c.ref,true)
+  return `<span class="tbAnswer" lang="ja">${answer}</span>${c.row[5]?'<small class="tbGenerated">补充示范 · 原书未列答案</small>':''}`
  }
  if(c.kind==='pair')return c.ref.split('').map((x,j)=>`<div>${j+1} · ${x}　${ppJapanese(c.row[5+'abcd'.indexOf(x)])}</div>`).join('')
  if(c.kind==='star')return '★ '+ppJapanese(c.ref)+'　语序 '+c.row[5].split('').join(' → ')
