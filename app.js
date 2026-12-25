@@ -16,6 +16,7 @@ const paths={
  next:'M5 5v14l10-7ZM18 5v14',prev:'M19 5v14L9 12ZM6 5v14',
  down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',
  check:'M4 12l5 5L20 6',done:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M7.5 12l3 3 6-6',
+ headphones:'M3 16v-4a9 9 0 0 1 18 0v4M3 14h4v7H5a2 2 0 0 1-2-2zM21 14h-4v7h2a2 2 0 0 0 2-2z',
  audio:'M11 4L6 9H2v6h4l5 5ZM15 8q4 4 0 8M18 4.5q7 7.5 0 15',
  eye:'M1.5 12Q12-4 22.5 12Q12 28 1.5 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
  blind:'M2 2l20 20M3 9L1 12q7 10 15 6M8 5q8-3 15 7l-3 4',
@@ -182,7 +183,7 @@ function wordPitch(i){
 function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
 function tools(){
- return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
+ return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+listening.button()+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
 }
 function words(){
  let list=rows()
@@ -234,7 +235,192 @@ function go(id,tab=0,target=''){
  if(target){let a=document.getElementById(target);a?.scrollIntoView({block:'center'});a?.classList.add('glow')}
 }
 
-const audio=new Audio()
+// Keep one owner for the system controls. The OS may suspend timers while locked.
+const listening=(()=>{
+ let owner=null,handlers=[],request=null,player=null
+ const safely=fn=>{try{return fn()}catch{}}
+ function claim(media,label,actions={}){
+  const system=navigator.mediaSession
+  if(owner!==media)release()
+  owner=media
+  safely(()=>{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'})
+  if(!system)return
+  safely(()=>system.metadata=new MediaMetadata({
+   title:label,artist:'日和日语',album:titles[volume]+' · 第 '+pad(state.id+1)+' 课'
+  }))
+  for(const action of handlers)safely(()=>system.setActionHandler(action,null))
+  handlers=[]
+  for(const [action,fn] of Object.entries(actions)){
+   safely(()=>{
+    system.setActionHandler(action,()=>{if(owner===media)fn()})
+    handlers.push(action)
+   })
+  }
+ }
+ function status(media){
+  if(owner!==media)return
+  safely(()=>navigator.mediaSession.playbackState=media.paused?'paused':'playing')
+ }
+ function release(){
+  if(!owner)return
+  const system=navigator.mediaSession
+  owner=null
+  for(const action of handlers)safely(()=>system.setActionHandler(action,null))
+  handlers=[]
+  if(system){
+   safely(()=>system.playbackState='none')
+   safely(()=>system.metadata=null)
+  }
+  safely(()=>{if(navigator.audioSession?.type==='playback')navigator.audioSession.type='auto'})
+ }
+ function close(){
+  if(player){
+   player.pause()
+   player.removeAttribute('src')
+   player.load()
+   player=null
+  }
+  release()
+ }
+ function regular(){
+  const item=queue[at]?.[2]
+  const name=item?.example?'单词例句':item?.drill?'随课练习':tabs[state.tab]
+  const actions={
+   play:()=>{if(!playing)pause();else if(audio.paused&&!waitId)resume(generation)},
+   pause:()=>{if(playing)pause()},
+   stop
+  }
+  if(queue.length>1){
+   const move=d=>{at=(at+d+queue.length)%queue.length;playNow()}
+   actions.nexttrack=()=>move(1)
+   actions.previoustrack=()=>move(-1)
+  }
+  claim(audio,name+' · '+(at+1)+' / '+queue.length,actions)
+ }
+ function button(){
+  return btn('lockListen',icon('headphones',16)+'锁屏听','outline lockListen','用连续音频锁屏听')
+ }
+ function catalog(){
+  if(window.hiyoriListeningFiles)return Promise.resolve(window.hiyoriListeningFiles)
+  if(!request)request=new Promise((resolve,reject)=>{
+   const tag=document.createElement('script')
+   tag.src='listen/catalog.js?v=listen1'
+   tag.onload=tag.onerror=()=>{
+    tag.remove()
+    request=null
+    if(window.hiyoriListeningFiles)resolve(window.hiyoriListeningFiles)
+    else reject(new Error('catalog unavailable'))
+   }
+   document.head.append(tag)
+  })
+  return request
+ }
+ function sources(){
+  const c=C(),items=[]
+  const add=(label,ids,selected=false)=>{
+   if(ids.length)items.push({label,ids,selected})
+  }
+  if(state.tab===5){
+   const current=queue[at]?.[2]?.group
+   for(const [i,[label,list]] of drillGroups(currentDrill(),!!$('.ppReveal')).entries())
+    add(label,list.map(x=>x[1]),current===i)
+  }else if(state.tab===0){
+   const ex=!!study.active()
+   for(let j=0;j<3;j++)add(j?wordGroups[j]:'全部单词',c.words.filter((_,i)=>inGroup(c,i,j)).map(w=>w[5]),!ex&&wordScope===j)
+   const examples=studyData.words[wbNum()].map(row=>studyData.examples[row[0]][2])
+   add('单词例句',[...new Set(examples)],ex)
+  }else if(state.tab===1){
+   add('整课朗读',c.text.map(row=>row[3]),!passage)
+   if(volume)for(const j of [1,2])
+    add(j===1?'短文':'会话',c.text.filter(row=>(row[0]==='课文')===(j===1)).map(row=>row[3]),passage===j)
+  }else if(state.tab===2)add('语法例句',c.grammar.map(r=>r[4]))
+  return items
+ }
+ function files(items,index){
+  return items.flatMap(item=>{
+   const {ids,label}=item
+   const group=index[ids.join(' ')]
+   if(group)return [{...item,url:'listen/'+group+'.m4a'}]
+   // A partly completed cloze passage may only play its already disclosed sentences.
+   return ids.map((id,i)=>({...item,ids:[id],label:label+(ids.length>1?' '+(i+1):''),url:'voice/'+id+'.m4a'}))
+  })
+ }
+ async function open(){
+  const items=sources()
+  if(!items.length)return toast('请先核对答案')
+  stop()
+  modal('锁屏听','<div class="lockLoading" role="status">正在准备音频…</div>','lockPanel')
+  const loading=panel.querySelector('.lockLoading')
+  let index={}
+  try{if(items.some(item=>item.ids.length>1))index=await catalog()}
+  catch{
+   if(loading.isConnected)loading.innerHTML='音频目录暂时不可用。'+btn('lockListen','重试','outline')
+   return
+  }
+  if(!panel.open||!loading.isConnected)return
+  const choices=files(items,index)
+  const selected=Math.max(0,choices.findIndex(c=>c.selected))
+  loading.outerHTML=`<div class="lockContent">
+   <div class="lockLesson">${titles[volume]} · 第 ${pad(state.id+1)} 课 · ${wbEsc(C().zh)}</div>
+   <label class="lockLabel">播放内容<select id="lockList">${choices.map(({label,ids},i)=>`<option value="${i}" ${selected===i?'selected':''}>${label} · ${ids.length} 条</option>`).join('')}</select></label>
+   <audio id="lockAudio" controls playsinline preload="metadata" aria-label="锁屏听播放器"></audio>
+   <div class="lockOptions"><label><input type="checkbox" id="lockLoop" ${[1,2].includes(state.mode)?'checked':''}>循环播放</label>
+    <label>语速<select id="lockSpeed">${rates.map(rate=>`<option value="${rate}" ${rate===state.speed?'selected':''}>${rate}×</option>`).join('')}</select></label></div>
+   <button class="primary" id="lockStart" type="button">${icon('play',15)}开始播放</button>
+   <p class="lockNote" role="status">听到声音后再锁屏。若声音中断，可在锁屏界面点继续播放，或单独打开音频。</p>
+   <a class="lockLink" target="_blank" rel="noopener">单独打开音频 ↗</a>
+  </div>`
+  const root=panel.querySelector('.lockContent')
+  const el=player=root.querySelector('audio')
+  const list=root.querySelector('#lockList'),loop=root.querySelector('#lockLoop'),speed=root.querySelector('#lockSpeed')
+  const link=root.querySelector('a'),toggle=root.querySelector('#lockStart'),note=root.querySelector('.lockNote')
+  const normalNote=note.textContent
+  const label=()=>choices[list.selectedIndex].label
+  function paint(){
+   toggle.innerHTML=el.paused?icon('play',15)+(el.currentTime&&!el.ended?'继续播放':'开始播放'):icon('pause',15)+'暂停'
+   status(el)
+  }
+  function setFile(){
+   el.pause()
+   release()
+   const choice=choices[list.selectedIndex]
+   link.href=choice.url
+   el.defaultPlaybackRate=el.playbackRate=Number(speed.value)
+   el.loop=loop.checked
+   el.src=choice.url
+   note.textContent=normalNote
+   paint()
+  }
+  function prepare(){
+   if(el===player)claim(el,label(),{play:playAudio,pause:()=>el.pause(),stop:()=>{el.pause();el.currentTime=0}})
+  }
+  function playAudio(){
+   prepare()
+   if(el.error)el.load()
+   el.play().catch(err=>{if(el===player&&err.name!=='AbortError')note.textContent='暂时无法播放，请重试或单独打开音频。'})
+  }
+  root.addEventListener('change',e=>{
+   e.stopPropagation()
+   if(e.target===list)setFile()
+   if(e.target===loop)el.loop=loop.checked
+   if(e.target===speed)el.defaultPlaybackRate=el.playbackRate=Number(speed.value)
+  })
+  toggle.onclick=()=>el.paused?playAudio():el.pause()
+  link.onclick=()=>{el.pause();release()}
+  el.onplay=()=>{prepare();paint();note.textContent=normalNote}
+  el.onpause=paint
+  el.onended=()=>{paint();if(el===player)release()}
+  el.onerror=()=>{if(el===player)note.textContent='音频加载失败，请重试或单独打开音频。'}
+  setFile()
+ }
+ return {regular,status,close,button,open,sources,files}
+})()
+
+const audio=document.createElement('audio')
+audio.preload='metadata'
+audio.setAttribute('playsinline','')
+document.body.append(audio)
+
 let queue=[],at=0,playing=false,series=false,waitId=0,generation=0,overlaySound=false
 function tracks(){
  return state.tab===0?rows().map(({w})=>[w[0],w[5]]):state.tab===1?sections().map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
@@ -255,6 +441,7 @@ function clearKana(){
 }
 function stop(){
  clearKana()
+ listening.close()
  generation++;clearTimeout(waitId);waitId=0;audio.pause();audio.onended=null;playing=false;queue=[];overlaySound=false;$('#player').hidden=true;highlight()
 }
 function updateSeek(){
@@ -328,12 +515,24 @@ function playNow(){
  }
  resume(id)
 }
+// Mirror system controls without overriding a pause initiated by iOS.
+audio.addEventListener('playing',()=>{
+ if(!queue.length||audio.paused)return
+ if(!playing){playing=true;updatePlayer()}
+ listening.status(audio)
+})
+audio.addEventListener('pause',()=>{
+ if(!queue.length||!audio.paused||audio.ended||waitId)return
+ if(playing){playing=false;updatePlayer()}
+ listening.status(audio)
+})
 function resume(id){
+ listening.regular()
  audio.play().catch(e=>{if(generation===id&&e.name!=='AbortError'){stop();toast('播放失败，请用 Safari 或 Chrome 打开，并保留 voice 文件夹。')}})
 }
 function pause(){
  if(!queue.length)return
- if(playing){clearTimeout(waitId);audio.pause();playing=false}
+ if(playing){clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
  else if(audio.ended||waitId){playNow();return}
  else{playing=true;resume(generation)}
  updatePlayer()
@@ -382,7 +581,7 @@ function test(){
 }
 const panel=$('#panel')
 let page=0,range=[],zoom=1,favList=[],introId=0
-function closePanel(){if(panel.open){panel.close();if(overlaySound||['collection','intro','sx-panel'].includes(panel.className))stop()}}
+function closePanel(){if(panel.open){panel.close();if(overlaySound||['collection','intro','sx-panel','lockPanel'].includes(panel.className))stop()}}
 function modal(name,content,cls=''){
  panel.className=cls
  panel.innerHTML=`<div class="modalhead"><h3>${name}</h3>${ib('close','close','关闭','',22)}</div><div class="modalbody">${content}</div>`
@@ -558,6 +757,7 @@ document.addEventListener('click',e=>{
  case 'pgPrev':page=Math.max(range[0],page-1);return showPage()
  case 'pgNext':page=Math.min(range[1],page+1);return showPage()
  case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return
+ case 'lockListen':return listening.open()
  case 'title':return start([[C().ja,C().track,true]])
  case 'all':return start(tracks(),state.mode===3?Math.floor(Math.random()*tracks().length):0,true)
  case 'play':return start(tracks(),i)
@@ -602,6 +802,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!panel.open){document.body.classList.remove('navopen');stop()}
  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
  if(panel.open&&panel.className==='reader'&&['ArrowLeft','ArrowRight'].includes(e.key))$('#pageTools button:'+(e.key==='ArrowLeft'?'first-child':'nth-child(3)')).click()
+ if(panel.open&&panel.className==='lockPanel')return
  if(e.code==='Space'&&!overlaySound&&queue.length&&!e.target.closest('button,summary')){e.preventDefault();pause()}
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
@@ -1071,7 +1272,7 @@ function drillBar(c,peek=false){
  const list=drillGroups(c,peek)
  const buttons=list.map(([label,tracks],i)=>`<button type="button" data-drill="${i}">${icon('audio',16)}听${label}${tracks.length>1?'<small>'+tracks.length+'</small>':''}</button>`).join('')
  const locked=c.kind==='cloze'?'核对各空后可听对应句子':'核对后可听'+(ppWord(c.kind)&&c.kind!=='fill'?'读音':'完整句')
- return buttons||`<small>${icon('audio',15)}${locked}</small>`
+ return buttons?buttons+listening.button():`<small>${icon('audio',15)}${locked}</small>`
 }
 function currentDrill(){
  const c=ppContext()
