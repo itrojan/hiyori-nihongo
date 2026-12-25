@@ -822,3 +822,31 @@ body:has(#lineSeek) main{padding-bottom:165px}
  .entry .kana{padding-right:65px}
  .entry .definition{margin-top:10px}
 }
+
+/* Keep the original readings used to distinguish workbook choices visible. */
+ruby.guide{ruby-position:over;ruby-align:center}
+ruby.guide rt{font:500 .59em/1 var(--jp);color:#477460;letter-spacing:.015em;user-select:none}
+.hideGuides ruby.guide{display:inline}
+.hideGuides ruby.guide rt{display:none}
+.ppTray ruby.guide rt{color:#ecfff4}
+.ppInfo .rubySwitch,.sx-bar .rubySwitch{margin-left:auto;flex-shrink:0}
+.sx-question .rubySwitch{margin-left:14px;vertical-align:middle}
+.rule .example>div,.ppLine>span,.ppOpt>span,.ppPairLine>.ppLine{min-width:0;max-width:100%}
+.rule .example .sentence,.ppOpt>span,.ppBank button,.ppTray button,.ppPool,.ppFeedback .ppLine{max-width:100%;overflow-wrap:anywhere;white-space:normal;line-break:strict}
+html:not(.hideGuides) :is(.rule .sentence,.sx-other div[lang=ja],.sx-tip p[lang=ja],.sx-question .sx-sentence,.ppLine,.ppOpt,.ppPool,.ppBank button,.ppTray button,.ppFeedback>div):has(.guide){line-height:2.25}
+html:not(.hideGuides) :is(.ppSlot,.ppBlank):has(.guide){line-height:2.05}
+.ppStage .ppWord:has(.guide){letter-spacing:.02em}
+.ppPairLine .ppLine{flex:1}
+.ppBank button:has(.guide),.ppTray button:has(.guide){display:block}
+@media(max-width:640px){
+ .ppInfo:has(.rubySwitch){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 9px}
+ .ppInfo .rubySwitch{font-size:12px;gap:5px;padding:5px 0}
+ .sx-bar .rubySwitch{justify-self:end}
+ .pp .guide rt,.rule .guide rt{font-size:.64em}
+ .pp .ppWord .guide rt{font-size:.52em}
+ .ppOpt:has(.guide){padding-block:7px}
+}
+@media(max-width:390px){
+ .ppInfo .rubySwitch{grid-area:1/3}
+ .ppInfo:has(.rubySwitch)>span:nth-child(2){grid-column:1/-1;grid-row:2}
+}

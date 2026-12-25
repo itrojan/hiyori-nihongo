@@ -108,18 +108,28 @@ function sidebar(){
 }
 const rubyKey='hiyori.furigana'
 let showRuby=loadJSON(rubyKey)!==false
+document.documentElement.classList.toggle('hideGuides',!showRuby)
 const speakerKana={"鈴木":[["鈴木","すずき"]],"王小華":[["王小華","おうしょうか"]],"キム":[],"ダニエル":[],"王小華、キム":[["王小華","おうしょうか"]],"店員":[["店員","てんいん"]],"鈴木、ダニエル":[["鈴木","すずき"]],"鈴木、王小華":[["鈴木","すずき"],["王小華","おうしょうか"]],"要点":[["要点","ようてん"]],"職員":[["職員","しょくいん"]],"学生":[["学生","がくせい"]],"注意事項":[["注意","ちゅうい"],["事項","じこう"]],"田中":[["田中","たなか"]],"薬剤師":[["薬剤師","やくざいし"]],"インストラクター":[],"みんな":[],"キム、王小華":[["王小華","おうしょうか"]],"日記":[["日記","にっき"]],"木村":[["木村","きむら"]],"全員":[["全員","ぜんいん"]],"先輩":[["先輩","せんぱい"]],"店長":[["店長","てんちょう"]],"通行人":[["通行人","つうこうにん"]],"男":[["男","おとこ"]],"女":[["女","おんな"]],"記者":[["記者","きしゃ"]],"受付の人":[["受付","うけつけ"],["人","ひと"]],"吉田":[["吉田","よしだ"]],"中村課長":[["中村","なかむら"],["課長","かちょう"]],"佐藤部長":[["佐藤","さとう"],["部長","ぶちょう"]],"橋口":[["橋口","はしぐち"]],"山本":[["山本","やまもと"]],"係りの人":[["係","かか"],["人","ひと"]],"日時":[["日時","にちじ"]],"送信者":[["送信者","そうしんしゃ"]],"宛先":[["宛先","あてさき"]],"場所":[["場所","ばしょ"]],"小野":[["小野","おの"]],"代理店の人":[["代理店","だいりてん"],["人","ひと"]],"小林":[["小林","こばやし"]],"岩本":[["岩本","いわもと"]]}
 // Keep reading guides out of the original text used by playback and search.
-function withKana(text,readings){
- if(!showRuby||!readings?.length)return wbEsc(text)
+function withKana(text,readings,guide=false){
+ if((!showRuby&&!guide)||!readings?.length)return wbEsc(text)
+ const start=guide?'<ruby class="guide" lang="ja">':'<ruby>'
  let html='',offset=0
  for(const [word,kana] of readings){
   const at=text.indexOf(word,offset)
   if(at<0)return wbEsc(text)
-  html+=wbEsc(text.slice(offset,at))+'<ruby>'+wbEsc(word)+'<rt>'+wbEsc(kana)+'</rt></ruby>'
+  html+=wbEsc(text.slice(offset,at))+start+wbEsc(word)+'<rt>'+wbEsc(kana)+'</rt></ruby>'
   offset=at+word.length
  }
  return html+wbEsc(text.slice(offset))
+}
+// Workbook and grammar guides remain in place so switching them never resets a
+// draft, an open explanation, the current set of quiz options or the player.
+function guided(text){
+ if(typeof sentenceKana==='undefined')return wbEsc(text)
+ const ids=sentenceKana.lines[text]
+ if(!Array.isArray(ids))return wbEsc(text)
+ return withKana(text,ids.map(i=>sentenceKana.terms[i]),true)
 }
 function rubyControl(){
  return `<button type="button" class="rubySwitch" data-do="ruby" role="switch" aria-checked="${showRuby}" aria-label="假名注音">假名注音<i aria-hidden="true"></i></button>`
@@ -201,7 +211,7 @@ function texts(){
  }).join('')
 }
 function grammar(){
- return tools()+study.lessonQuiz()+C().grammar.map(([rule,info,ja,zh],i)=>`<article class="rule" data-track="${i}" id="g${i}"><h3><span>${pad(i+1)}</span>${rule}</h3><p>${info}</p><div class="example">${speak(i)}<div>${btn('play:'+i,ja,'sentence')}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></div>${study.grammar(i)}</article>`).join('')
+ return tools()+study.lessonQuiz()+C().grammar.map(([rule,info,ja,zh],i)=>`<article class="rule" data-track="${i}" id="g${i}"><h3><span>${pad(i+1)}</span>${rule}</h3><p>${info}</p><div class="example">${speak(i)}<div><button type="button" data-do="play:${i}" class="sentence" lang="ja" aria-label="${wbEsc(ja)}">${guided(ja)}</button><div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></div>${study.grammar(i)}</article>`).join('')
 }
 function render(){
  sidebar();heading();body()
@@ -488,6 +498,11 @@ document.addEventListener('click',e=>{
   const before=b.getBoundingClientRect().top
   showRuby=!showRuby
   try{localStorage.setItem(rubyKey,JSON.stringify(showRuby))}catch{}
+  document.documentElement.classList.toggle('hideGuides',!showRuby)
+  if(state.tab!==1||panel.open){
+   $$('.rubySwitch').forEach(el=>el.setAttribute('aria-checked',String(showRuby)))
+   return
+  }
   heading();body()
   const toggle=$('.rubySwitch')
   toggle.focus({preventScroll:true})
@@ -777,10 +792,28 @@ const ppPrefix=q=>['お.ちゃ','お.かね','お.さけ','お.かし'].includes
 const ppNorm=s=>s.normalize('NFKC').replace(/[\s.,，。、・；;、!?！？]/g,'')
 const ppBtn=(act,text,cls='',attrs='')=>`<button type="button" class="${cls}" data-pp="${act}" ${attrs}>${text}</button>`
 const ppLang=s=>/[\u3040-\u30ff]/.test(s)?'ja':'zh'
-function ppQuestion(s,lang,fill=[]){
+// Only pass Japanese sentence fields to the guide lookup. A reading test, a
+// kanji answer bank and the underlined text in writing questions must stay bare.
+function ppGuides(c){
+ if(c.book||typeof sentenceKana==='undefined')return false
+ if(c.kind==='form')return [102,104,107,108].includes(wbNum())||wbNum()>=111
+ if(c.kind==='write')return /[一-龥々]/.test(c.row[0])
+ return ['mc','fill','sort','pair','star','cn','jp','tr','error'].includes(c.kind)
+}
+function ppGuideOptions(c){
+ return ppGuides(c)&&c.kind!=='write'&&!(c.kind==='form'&&wbNum()===104)
+}
+function ppJapanese(text){
+ // The same isolated block can have different readings in different lessons.
+ const exception=typeof sentenceKana!=='undefined'&&sentenceKana.byLesson[wbNum()]?.[text]
+ if(exception)return withKana(text,exception,true)
+ return guided(text)
+}
+function ppQuestion(s,lang,fill=[],guide=false,slots=null){
+ const render=x=>(guide?ppJapanese(x):wbEsc(x)).replace(/(.)\{(.)\}/g,'<ruby>$1<rt>$2</rt></ruby>')
  let k=0
  return s.split('/').map((x,j)=>{
-  const line=wbEsc(x).replace(/(.)\{(.)\}/g,'<ruby>$1<rt>$2</rt></ruby>').replace(/_/g,()=>`<span class="ppBlank">${wbEsc(fill[k++]||'　')}</span>`)
+  const line=render(x).replace(/_/g,()=>slots??`<span class="ppBlank">${render(fill[k++]||'　')}</span>`)
   return `<span class="ppLine" lang="${lang}">${s.includes('/')?`<b>${j?'B':'A'}</b>`:''}<span>${line}</span></span>`
  }).join('')
 }
@@ -874,7 +907,8 @@ function ppPicks(c){
   const picked=ppChoice(c.kind)?+c.v===k+1:c.v===x
   const good=ppChoice(c.kind)?k+1===+c.set.key[c.pos]:x===c.ref
   const tone=c.checked?(good?'ok':picked?'miss':''):''
-  return ppBtn('pick'+k,`<b>${k+1}</b><span lang="${ppLang(x)}">${ppQuestion(x.replaceAll('/',' 或 '),ppLang(x))}</span>${tone?icon(good?'check':'close',17):''}`,'ppOpt '+tone,`aria-pressed="${picked}"`)
+  const guide=ppGuideOptions(c),lang=guide?'ja':ppLang(x)
+  return ppBtn('pick'+k,`<b>${k+1}</b><span lang="${lang}">${ppQuestion(x.replaceAll('/',' 或 '),lang,[],guide)}</span>${tone?icon(good?'check':'close',17):''}`,'ppOpt '+tone,`aria-pressed="${picked}"`)
  }).join('')}</div>`
 }
 function ppOrder(c){
@@ -894,8 +928,8 @@ function ppOrder(c){
 }
 function ppBlocks(c){
  const {bank,used,rest}=ppOrder(c)
- return `<div class="ppTray" lang="ja">${rest?wbEsc(c.v):used.length?used.map((k,j)=>ppBtn('take'+j,bank[k],'','title="移除此词"')).join(''):'<span>点选下方词块</span>'}</div>
- <div class="ppBank" lang="ja">${bank.map((x,k)=>ppBtn('add'+k,x,'',used.includes(k)||rest?'disabled':'')).join('')}</div>
+ return `<div class="ppTray" lang="ja">${rest?wbEsc(c.v):used.length?used.map((k,j)=>ppBtn('take'+j,ppJapanese(bank[k]),'','title="移除此词"')).join(''):'<span>点选下方词块</span>'}</div>
+ <div class="ppBank" lang="ja">${bank.map((x,k)=>ppBtn('add'+k,ppJapanese(x),'',used.includes(k)||rest?'disabled':'')).join('')}</div>
  <div class="ppRevert">${ppBtn('undo','撤回','',''+(c.v?'':'disabled'))}${ppBtn('clear','清空','',c.v?'':'disabled')}</div>`
 }
 function ppPairs(c){
@@ -904,17 +938,17 @@ function ppPairs(c){
  const lines=row.slice(1,5).map((q,i)=>{
   const k=letters.indexOf(v[i])
   const tone=checked?(ref[i]===v[i]?'ok':'miss'):v.length===i?'currentPair':''
-  return `<div class="ppPairLine ${tone}"><b>${i+1}</b>${ppQuestion(q,'ja',k<0?[]:[row[5+k]])}</div>`
+  return `<div class="ppPairLine ${tone}"><b>${i+1}</b>${ppQuestion(q,'ja',k<0?[]:[row[5+k]],true)}</div>`
  }).join('')
- const choices=row.slice(5).map((s,k)=>ppBtn('pick'+k,`<b>${letters[k]}</b><span lang="ja">${wbEsc(s)}</span>`,'ppOpt',v.includes(letters[k])?'disabled':'')).join('')
- return `<details class="ppExample"><summary>看例句</summary>${ppQuestion(row[0],'ja')}</details>
+ const choices=row.slice(5).map((s,k)=>ppBtn('pick'+k,`<b>${letters[k]}</b><span lang="ja">${ppJapanese(s)}</span>`,'ppOpt',v.includes(letters[k])?'disabled':'')).join('')
+ return `<details class="ppExample"><summary>看例句</summary>${ppQuestion(row[0],'ja',[],true)}</details>
  <div class="ppPairs">${lines}</div><div class="ppChoices ppWide">${choices}</div>
  <div class="ppRevert">${ppBtn('undo','撤回','',v?'':'disabled')}${ppBtn('clear','清空','',v?'':'disabled')}</div>`
 }
 function ppStar(c){
  const order=c.row[5].split(''),index=order.indexOf(c.set.key[c.pos])
- const slots=order.map((k,i)=>`<span class="ppSlot ${i===index?'ppStar':''}">${c.checked?wbEsc(c.row[k]):i===index?'★':'　'}</span>`).join('')
- return ppQuestion(c.row[0].replace('_','◇'),'ja').replace('◇',()=>slots)
+ const slots=order.map((k,i)=>`<span class="ppSlot ${i===index?'ppStar':''}">${c.checked?ppJapanese(c.row[k]):i===index?'★':'　'}</span>`).join('')
+ return ppQuestion(c.row[0],'ja',[],true,slots)
 }
 function ppPassage(c){
  const text=c.set.examples[c.row[3]]
@@ -939,10 +973,11 @@ function ppPrompt(c){
  const {kind:t,row,v,checked,type}=c
  if(t==='pair')return ppPairs(c)
  const q=row[0],select=ppChoice(t)||(ppWord(t)||t==='mimic')&&!type
- const lang=c.book||t==='read'||t==='write'||t==='meaning'||t==='error'||ppChinese(c)?'ja':ppReview(t)||t==='kat'?'zh':ppLang(q)
- const fill=checked&&(t==='mc'||t==='fill')?c.ref.replace(/\{.\}/g,'').split('/')[0].split(/[・；]/):[]
- let text=t==='cloze'?ppPassage(c):t==='star'?ppStar(c):ppQuestion(q,lang,fill)
- if(t==='write')text='<span>'+q.split('.').map((s,j)=>s&&j%2===(ppPrefix(q)?1:0)?`<u>${wbEsc(s)}</u>`:wbEsc(s)).join('')+'</span>'
+ const guide=ppGuides(c)&&(ppReview(t)?t==='error'||ppChinese(c):t!=='write'&&!(t==='form'&&[102,108].includes(wbNum())))
+ const lang=guide||c.book||t==='read'||t==='write'||t==='meaning'||t==='error'||ppChinese(c)?'ja':ppReview(t)||t==='kat'?'zh':ppLang(q)
+ const fill=checked&&(t==='mc'||t==='fill')?c.ref.split('/')[0].split(/[・；]/):[]
+ let text=t==='cloze'?ppPassage(c):t==='star'?ppStar(c):ppQuestion(q,lang,fill,guide)
+ if(t==='write')text='<span>'+q.split('.').map((s,j)=>s&&j%2===(ppPrefix(q)?1:0)?`<u>${wbEsc(s)}</u>`:ppJapanese(s)).join('')+'</span>'
  const word=ppWord(t)&&t!=='fill'&&t!=='cloze'&&q.length<12
  const head=t==='sort'?'':ppSample(c)+`<div class="ppStem ${word?'ppWord':t==='cloze'?'tbPassage':''}" lang="${lang}">${text}</div>`
  if(select)return head+ppPicks(c)
@@ -964,10 +999,10 @@ function ppAnswer(c){
   const answer=c.ref.replaceAll('/',' 或 ').replaceAll('・',c.row[4]==='变形表'?'　／　':'・')
   return `<span class="tbAnswer" lang="ja">${wbEsc(answer)}</span>${c.row[5]?'<small class="tbGenerated">补充示范 · 原书未列答案</small>':''}`
  }
- if(c.kind==='pair')return c.ref.split('').map((x,j)=>`<div>${j+1} · ${x}　${wbEsc(c.row[5+'abcd'.indexOf(x)])}</div>`).join('')
- if(c.kind==='star')return '★ '+wbEsc(c.ref)+'　语序 '+c.row[5].split('').join(' → ')
- if(ppReview(c.kind))return ppQuestion(c.ref,ppChinese(c)?'zh':'ja')
- return ppQuestion(c.ref.replaceAll('/',' 或 '),c.kind==='meaning'?'zh':'ja')
+ if(c.kind==='pair')return c.ref.split('').map((x,j)=>`<div>${j+1} · ${x}　${ppJapanese(c.row[5+'abcd'.indexOf(x)])}</div>`).join('')
+ if(c.kind==='star')return '★ '+ppJapanese(c.ref)+'　语序 '+c.row[5].split('').join(' → ')
+ if(ppReview(c.kind))return ppQuestion(c.ref,ppChinese(c)?'zh':'ja',[],!ppChinese(c))
+ return ppQuestion(c.ref.replaceAll('/',' 或 '),c.kind==='meaning'?'zh':'ja',[],ppGuideOptions(c))
 }
 function ppFeedback(c){
  if(!c.checked)return ''
@@ -1008,9 +1043,9 @@ function practicePage(raw,redo=false){
  <button type="button" class="ppTotal" data-pp="summary" title="查看本课小结">本课已答 <b>${answered}</b> / ${groups.reduce((t,g)=>t+g.count,0)}${icon("right",13)}</button></div>
  <div class="ppLayout"><section class="ppStage">
  <div class="ppHead"><label class="ppSelect"><select aria-label="选择练习题型">${groups.map((s,k)=>`<option value="${k}" ${i===k?'selected':''}>${'一二三四五六七八九十'[k]}、${s.title}${done(k)?'　✓':''}</option>`).join('')}</select>${icon('down',15)}</label>${mode}</div>
- <div class="ppInfo"><span>${pad(pos+1)} <small>/ ${pad(total)}</small></span><span>${hint}</span></div>
+ <div class="ppInfo"><span>${pad(pos+1)} <small>/ ${pad(total)}</small></span><span>${hint}</span>${ppGuides(c)?rubyControl():''}</div>
  ${ppPrompt(c)}
- ${t==='sort'&&type?`<p class="ppPool" lang="ja">${c.row.slice(1).join('　')}</p>`:''}
+ ${t==='sort'&&type?`<p class="ppPool" lang="ja">${c.row.slice(1).map(ppJapanese).join('　')}</p>`:''}
  ${ppFeedback(c)}
  <div class="ppActions">${ppBtn('prev',icon('left',16)+'上一题','outline',!pos&&!i?'disabled':'')}
  ${!ppChoice(t)||checked?ppBtn('peek',checked?'重新作答':'看答案','ppPeek'):''}

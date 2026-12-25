@@ -222,15 +222,15 @@ function grammar(i){
  const k=id(i),{tip}=gi(k)
  const links=glinks(k).map(q=>{
   const {n,row:[name,info,j,z]}=gi(q)
-  return `<div class="sx-other">${gjump(q,name+' · '+ref(n))}<div>${esc(info)}</div><div lang="ja">${esc(j)}</div>${state.hide?'':'<small>'+esc(z)+'</small>'} ${button('gramAudio:'+q,icon('audio',15)+'听对照句','sx-link')}</div>`
+  return `<div class="sx-other">${gjump(q,name+' · '+ref(n))}<div>${esc(info)}</div><div lang="ja">${guided(j)}</div>${state.hide?'':'<small>'+esc(z)+'</small>'} ${button('gramAudio:'+q,icon('audio',15)+'听对照句','sx-link')}</div>`
  }).join('')
- const special=k==='205-0'?'<p lang="ja">友達を待っている<b>間</b>、ずっと本を読んでいました。<br>友達を待っている<b>間に</b>、電話が一度鳴りました。</p>'+(state.hide?'':'<p>等朋友时一直在看书。／等朋友时电话响了一次。</p>'):''
+ const special=k==='205-0'?`<p lang="ja">${guided('友達を待っている')}<b>${guided('間')}</b>${guided('、ずっと本を読んでいました。')}<br>${guided('友達を待っている')}<b>${guided('間に')}</b>${guided('、電話が一度鳴りました。')}</p>`+(state.hide?'':'<p>等朋友时一直在看书。／等朋友时电话响了一次。</p>'):''
  return `<div class="sx-grammar"><details><summary>接续与辨析</summary><div class="sx-tip">${esc(tip)}${special}</div>${links}</details>${button('rule:'+k,icon('quiz',14)+'练这一题','sx-link')}</div>`
 }
 function lessonQuiz(){
- if(!db)return ''
+ if(!db)return rubyControl()
  const list=C().grammar.map((_,i)=>id(i))
- return `<div class="sx-bar">${button('grammar',icon('quiz',16)+'句型小测')}${button('again','重练错题 · '+list.filter(k=>get(k,'g')==='0').length)}<span>已答对 ${list.filter(k=>get(k,'g')==='1').length} / ${list.length}</span></div>`
+ return `<div class="sx-bar">${button('grammar',icon('quiz',16)+'句型小测')}${button('again','重练错题 · '+list.filter(k=>get(k,'g')==='0').length)}<span>已答对 ${list.filter(k=>get(k,'g')==='1').length} / ${list.length}</span>${rubyControl()}</div>`
 }
 function begin(keys,kind='gap'){
  if(!keys.length)return toast('当前没有可练习的项目')
@@ -251,7 +251,7 @@ function ask(){
   const {row:[name,info,j,z]}=gi(k)
   answer=name
   options=shuffle([...new Set([...glinks(k).map(x=>gi(x).row[0]),...shuffle(lesson(n).grammar.map(g=>g[0]))])].filter(x=>x!==answer).slice(0,3))
-  html=`<p>根据教材例句和提示，选择对应的句型。</p><div class="sx-sentence" lang="ja">${esc(j)}</div>${state.hide?'':'<div class="sx-translation">'+esc(z)+'</div>'}<div class="sx-tip">${esc(info)}</div>`
+  html=`<p>根据教材例句和提示，选择对应的句型。</p><div class="sx-sentence" lang="ja">${guided(j)}</div>${state.hide?'':'<div class="sx-translation">'+esc(z)+'</div>'}<div class="sx-tip">${esc(info)}</div>`
   label='句型小测'
  }else{
   const d=data(k)
@@ -263,7 +263,7 @@ function ask(){
   label='例句挖空'
  }
  run.options=shuffle([answer,...options]);run.right=run.options.indexOf(answer)
- show(label+' · '+(index+1)+' / '+keys.length,`<div class="sx-question"><small>${ref(n)}</small>${html}<div class="sx-options ${gram?'rules':''}">${run.options.map((o,i)=>button('choose:'+i,esc(o),'','lang="ja"')).join('')}</div><div class="sx-result" role="status"></div></div>`)
+ show(label+' · '+(index+1)+' / '+keys.length,`<div class="sx-question"><small>${ref(n)}</small>${gram?rubyControl():''}${html}<div class="sx-options ${gram?'rules':''}">${run.options.map((o,i)=>button('choose:'+i,esc(o),'','lang="ja"')).join('')}</div><div class="sx-result" role="status"></div></div>`)
 }
 function pick(i){
  if(!run||run.picked!==-1||account?.id()!==run.who||!run.options[i])return
