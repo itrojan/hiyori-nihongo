@@ -245,6 +245,8 @@ function highlight(){
  if(!queue.length)return
  const ex=study.active()
  if(ex){const [n,i]=ex.split('-');if(+n===wbNum())document.getElementById('w'+i)?.classList.add('playing');return}
+ const item=queue[at][2]
+ if(item?.drill)$('[data-drill="'+item.group+'"]')?.classList.add('playing')
  if(queue[at].length===3)return
  let el=$('[data-track="'+at+'"]');el?.classList.add('playing')
 }
@@ -279,9 +281,11 @@ $('#player').addEventListener('input',e=>{
 function updatePlayer(){
  study.paint()
  if(!queue.length||overlaySound)return
+ const drill=queue[at][2]?.drill
+ $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${queue[at][0]}</strong><small>${pad(at+1)} / ${pad(queue.length)}</small></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:mode())+speed()+ib('stop','close','停止播放')}</div>`
- if(state.tab===1&&queue[at].length===2){
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${pad(at+1)} / ${pad(queue.length)}</small></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
@@ -473,6 +477,7 @@ document.addEventListener('change',e=>{
  if(a==='mode')state.mode=i
  if(a==='speed'){state.speed=rates[i];audio.playbackRate=state.speed}
  if(a==='gap')state.gap=gaps[i]
+ if(x.closest('#player')&&queue[at]?.[2]?.drill){save();updatePlayer();return}
  if(a==='pg'){page=range[0]+i;showPage();return}
  if(a==='filter'){filter=i;stop()}
  if(a==='type'||a==='scope'){
@@ -708,6 +713,7 @@ function worksheet(){
 }
 
 function wbMove(k,v){
+ stopDrill()
  wbPut(k,String(v))
  body()
  $('.worksheet').scrollIntoView({block:'start'})
@@ -1027,11 +1033,69 @@ function ppPrompt(c){
  const hint=c.book&&row[4]==='变形表'?'依次输入各项，用空格分隔':t==='write'?'输入下划线部分的汉字':t==='sort'?'输入完整句子':/[・；]/.test(c.ref)?'多个答案用空格分隔':'输入你的答案'
  return head+`<input id="ppInput" value="${wbEsc(v)}" aria-label="我的答案" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="150" placeholder="${hint}">`
 }
-function ppAudio(c){
- if(!ppWord(c.kind)||c.kind==='fill'||c.kind==='cloze'||!c.checked)return
- const q=c.row[0].replaceAll('.','')
- return C().words.find(w=>w[5]&&(w[0]===q||w[1]===q||w[0]===c.ref&&['word','kat'].includes(c.kind)))?.[5]
+// Only request the current lesson's index. Audio files are fetched on play.
+const drillData=new Map(), drillPending=new Set(), drillErrors=new Set()
+function registerPracticeAudio(n,pack){drillData.set(n,pack)}
+function requestDrillAudio(n){
+ if(drillPending.has(n))return
+ drillPending.add(n)
+ drillErrors.delete(n)
+ const script=document.createElement('script')
+ script.src='practice-voice/'+n+'.js?v=practiceaudio14'
+ script.onload=script.onerror=()=>{
+  script.remove()
+  drillPending.delete(n)
+  if(!drillData.has(n))drillErrors.add(n)
+  if(n===wbNum())refreshDrillAudio()
+ }
+ document.head.append(script)
 }
+function drillGroups(c,peek){
+ const pack=drillData.get(wbNum())
+ const row=pack?.rows[(c.book?'t':'w')+c.i+'.'+c.pos]
+ if(!row)return []
+ const show=c.checked||peek, groups=new Map()
+ // A passage sentence may contain several blanks. Only unlock it when all are disclosed.
+ for(const [name,ids,deps] of show?row.flat():row[0]){
+  if(deps&&!deps.every(j=>j===c.pos?show:['ok','miss'].includes(c.status[j])))continue
+  const label=c.kind==='pair'&&name!=='例句'?'配对句':name
+  if(!groups.has(label))groups.set(label,[])
+  groups.get(label).push(...ids.map(i=>pack.tracks[i]))
+ }
+ return [...groups]
+}
+function drillBar(c,peek=false){
+ const n=wbNum()
+ if(drillErrors.has(n))return '<button type="button" data-drill="retry">语音加载失败，点击重试</button>'
+ if(!drillData.has(n)){requestDrillAudio(n);return '<small>正在加载语音…</small>'}
+ const list=drillGroups(c,peek)
+ const buttons=list.map(([label,tracks],i)=>`<button type="button" data-drill="${i}">${icon('audio',16)}听${label}${tracks.length>1?'<small>'+tracks.length+'</small>':''}</button>`).join('')
+ const locked=c.kind==='cloze'?'核对各空后可听对应句子':'核对后可听'+(ppWord(c.kind)&&c.kind!=='fill'?'读音':'完整句')
+ return buttons||`<small>${icon('audio',15)}${locked}</small>`
+}
+function currentDrill(){
+ const c=ppContext()
+ if($('.pp').dataset.redo)c.checked=false
+ return c
+}
+function refreshDrillAudio(){
+ const bar=$('.drillAudio')
+ if(bar)bar.innerHTML=drillBar(currentDrill(),!!$('.ppReveal'))
+}
+function stopDrill(){
+ if(queue[at]?.[2]?.drill)stop()
+}
+function drillMode(){
+ return choices('mode',['顺序播放','整组循环','单句循环','随机播放'],state.mode,'mode',icon(state.mode===0?'order':'loop',16),'练习播放与循环')
+}
+$('#content').addEventListener('click',e=>{
+ const b=e.target.closest('[data-drill]')
+ if(!b)return
+ if(b.dataset.drill==='retry'){requestDrillAudio(wbNum());refreshDrillAudio();return}
+ const i=Number(b.dataset.drill)
+ const group=drillGroups(currentDrill(),!!$('.ppReveal'))[i]
+ if(group)start(group[1].map(([text,file])=>[text,file,{drill:true,group:i}]),0,true)
+})
 function ppAnswer(c){
  if(c.book){
   const answer=tbExpression(c,c.ref,true)
@@ -1047,7 +1111,7 @@ function ppFeedback(c){
  const code=c.status[c.pos],right=code==='ok',review=ppReview(c.kind)&&(c.kind!=='mimic'||c.type)
  const label=review?(c.kind==='mimic'?'参考表达':c.kind==='error'?'参考改法':'参考译文'):right?'回答正确':c.set.key?'正确答案':'参考答案'
  const rate=review?`<div class="ppRate">${ppBtn('no','再练一次',code==='miss'?'miss':'')}${ppBtn('yes',icon('check',15)+'已掌握',right?'ok':'')}</div>`:''
- return `<div class="ppFeedback ${code}" role="status"><strong>${icon(right?'done':code==='miss'?'loop':'book',16)}${label}</strong><div>${ppAnswer(c)}</div>${ppAudio(c)?ppBtn('hear',icon('audio',18),'','aria-label="听单词发音"'):''}${rate}</div>`
+ return `<div class="ppFeedback ${code}" role="status"><strong>${icon(right?'done':code==='miss'?'loop':'book',16)}${label}</strong><div>${ppAnswer(c)}</div>${rate}</div>`
 }
 
 function ppSheet(c){
@@ -1082,6 +1146,7 @@ function practicePage(raw,redo=false){
  <div class="ppLayout"><section class="ppStage">
  <div class="ppHead"><label class="ppSelect"><select aria-label="选择练习题型">${groups.map((s,k)=>`<option value="${k}" ${i===k?'selected':''}>${'一二三四五六七八九十'[k]}、${s.title}${done(k)?'　✓':''}</option>`).join('')}</select>${icon('down',15)}</label>${mode}</div>
  <div class="ppInfo"><span>${pad(pos+1)} <small>/ ${pad(total)}</small></span><span>${hint}</span>${ppGuides(c)?rubyControl():''}</div>
+ <div class="drillAudio" role="group" aria-label="练习语音">${drillBar(c)}</div>
  ${ppPrompt(c)}
  ${t==='sort'&&type?`<p class="ppPool" lang="ja">${c.row.slice(1).map(ppJapanese).join('　')}</p>`:''}
  ${ppFeedback(c)}
@@ -1098,6 +1163,7 @@ function practicePage(raw,redo=false){
  </section>`
 }
 function ppDraw(scroll=false,redo=false){
+ stopDrill()
  const el=$('.pp')
  el.outerHTML=practicePage(wbContext(),redo)
  if(redo)$('.pp').dataset.redo='1'
@@ -1146,12 +1212,15 @@ $('#content').addEventListener('input',e=>{
  delete $('.pp').dataset.redo
  const c=ppContext()
  ppSave(c,e.target.value,'')
+ const hadFeedback=!!$('.ppFeedback')
+ if(hadFeedback)stopDrill()
  $('.ppFeedback')?.remove()
  const fresh=ppContext()
  $('.ppSide').outerHTML=ppSheet(fresh)
  if(c.kind==='cloze')$('.tbPassage').innerHTML=ppPassage(fresh)
  const t=document.createElement('template')
  t.innerHTML=practicePage(fresh)
+ if(hadFeedback)refreshDrillAudio()
  for(const selector of ['.ppTotal','.ppActions','.ppComplete'])$(selector).replaceWith(t.content.querySelector(selector))
 })
 $('#content').addEventListener('keydown',e=>{
@@ -1207,13 +1276,12 @@ document.addEventListener('click',e=>{
   case 'summary':return ppSummary(c)
   case 'complete':wbPut(prefix+'done',wbGet(prefix+'done')?'':'1');ppDraw();return
   case 'verify':return submit(v)
-  case 'hear':return one('',ppAudio(c))
   case 'yes':case 'no':return submit(v,act)
   case 'peek':
    if(checked)return ppDraw(true,true)
-   if($('.ppReveal')){$('.ppReveal').remove();b.textContent='看答案';return}
+   if($('.ppReveal')){stopDrill();$('.ppReveal').remove();refreshDrillAudio();b.textContent='看答案';return}
    $('.ppActions').insertAdjacentHTML('beforebegin',`<div class="ppFeedback ppReveal review"><strong>参考答案</strong><div>${ppAnswer(c)}</div></div>`)
-   b.textContent='收起答案';return
+   refreshDrillAudio();b.textContent='收起答案';return
   case 'notebook':return ppNotes(c)
   case 'page':case 'keypage':return ppOriginal(c,act==='keypage',k)
   case 'sourcekey':case 'original':return ppOriginal(c,act==='sourcekey')
