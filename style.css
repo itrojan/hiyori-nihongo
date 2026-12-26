@@ -883,3 +883,32 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
  #player.drillPlayer .controls .primary{height:34px;width:34px}
  #player.drillPlayer .choice{font-size:12px;padding:0 1px}
 }
+
+/* Listening preferences, resume point and per-lesson downloads. */
+.audioOptions{margin-left:12px;min-width:32px;min-height:28px;padding:0 7px;gap:4px;border-radius:14px;color:var(--green);background:var(--mint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.audioOptions span:empty{display:none}
+#continueHere{display:flex;align-items:center;justify-content:space-between;background:var(--mint);color:var(--strong);border-radius:12px;margin-top:12px;padding:3px 8px 3px 16px;gap:6px}
+.continuePlay{font-size:14px;font-weight:600;text-align:left;min-height:36px;min-width:0;justify-content:flex-start;flex:1}
+.continuePlay span{font-size:13px;color:#536f61;font-weight:400}
+#continueHere .ib,.continuePlay svg{flex:none}
+.cacheLink{gap:8px;color:var(--green);font-weight:600}
+.playNote,.cacheNote{font-size:13px;color:#526b60;line-height:1.65}
+.cacheHero{padding:18px;background:#eff7f2;border-radius:15px}
+.cacheHero strong{font-size:18px;color:var(--strong)}
+.cacheHero p{margin:4px 0 15px}
+.cacheTotal{font-weight:600;font-size:14px;margin:18px 0 3px}
+.cacheItem{display:flex;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--border)}
+.cacheItem button:first-child{margin-right:auto;display:grid;gap:2px;text-align:left;color:var(--strong)}
+.cacheItem small{color:#577467}
+.cacheItem .outline{padding:0 10px;min-height:34px}
+#cacheActive progress{display:block;width:100%;height:12px;accent-color:var(--green);margin:12px 0}
+.playSetup .setting .choice,.generalSetup .setting .choice{margin-left:10px;color:var(--green)}
+@media(max-width:690px){
+ #player .now{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+ .now .audioOptions{margin:0}
+ .now small{font-size:11px}
+ .continuePlay{gap:6px;font-size:13px}
+ .continuePlay span{font-size:12px}
+ #continueHere{padding-left:10px}
+}
+@media(max-width:360px){.continuePlay span{max-width:145px}}

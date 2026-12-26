@@ -192,11 +192,12 @@ function play(k,repeat=false){
  const d=data(k)
  start([[esc(d.t),d.a,{example:k,repeat}]],0,false,panel.open)
 }
-function allExamples(){
+function exampleQueue(){
  const list=rows().map(o=>data(id(o.i)))
  const uniq=Array.from(new Map(list.map(d=>[d.a,d])).values())
- start(uniq.map(d=>[esc(d.t),d.a,{example:d.key,list:true}]),0,true)
+ return uniq.map(d=>[esc(d.t),d.a,{example:d.key,list:true}])
 }
+function allExamples(){start(exampleQueue(),0,true)}
 function library(){
  const saved=ids().filter(k=>get(k,'e'))
  const top=panel.open&&panel.className==='sx-panel'?$('.modalbody').scrollTop:0
@@ -358,5 +359,5 @@ document.addEventListener('click',e=>{
  case 'retry':if(run)return begin(run.bad,run.kind);return
  }
 })
-return {bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+return {exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
 })()

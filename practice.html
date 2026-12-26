@@ -891,6 +891,35 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
  #player.drillPlayer .controls .primary{height:34px;width:34px}
  #player.drillPlayer .choice{font-size:12px;padding:0 1px}
 }
+
+/* Listening preferences, resume point and per-lesson downloads. */
+.audioOptions{margin-left:12px;min-width:32px;min-height:28px;padding:0 7px;gap:4px;border-radius:14px;color:var(--green);background:var(--mint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.audioOptions span:empty{display:none}
+#continueHere{display:flex;align-items:center;justify-content:space-between;background:var(--mint);color:var(--strong);border-radius:12px;margin-top:12px;padding:3px 8px 3px 16px;gap:6px}
+.continuePlay{font-size:14px;font-weight:600;text-align:left;min-height:36px;min-width:0;justify-content:flex-start;flex:1}
+.continuePlay span{font-size:13px;color:#536f61;font-weight:400}
+#continueHere .ib,.continuePlay svg{flex:none}
+.cacheLink{gap:8px;color:var(--green);font-weight:600}
+.playNote,.cacheNote{font-size:13px;color:#526b60;line-height:1.65}
+.cacheHero{padding:18px;background:#eff7f2;border-radius:15px}
+.cacheHero strong{font-size:18px;color:var(--strong)}
+.cacheHero p{margin:4px 0 15px}
+.cacheTotal{font-weight:600;font-size:14px;margin:18px 0 3px}
+.cacheItem{display:flex;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--border)}
+.cacheItem button:first-child{margin-right:auto;display:grid;gap:2px;text-align:left;color:var(--strong)}
+.cacheItem small{color:#577467}
+.cacheItem .outline{padding:0 10px;min-height:34px}
+#cacheActive progress{display:block;width:100%;height:12px;accent-color:var(--green);margin:12px 0}
+.playSetup .setting .choice,.generalSetup .setting .choice{margin-left:10px;color:var(--green)}
+@media(max-width:690px){
+ #player .now{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+ .now .audioOptions{margin:0}
+ .now small{font-size:11px}
+ .continuePlay{gap:6px;font-size:13px}
+ .continuePlay span{font-size:12px}
+ #continueHere{padding-left:10px}
+}
+@media(max-width:360px){.continuePlay span{max-width:145px}}
 </style>
 </head>
 <body>
@@ -903,7 +932,7 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
 </header>
 <div class="scrim" data-do="menu"></div>
 <aside><div id="sideTitle"></div><div id="catalog"></div><div id="stats"></div></aside>
-<main><div class="wrap"><div id="banner"></div><div id="tabs"></div><section id="content"><div class="empty" role="status" id="startup"><span>正在加载课程…</span> <button type="button" class="outline" hidden>重新加载</button></div></section><div id="turn"></div></div></main>
+<main><div class="wrap"><div id="banner"></div><div id="continueHere" hidden></div><div id="tabs"></div><section id="content"><div class="empty" role="status" id="startup"><span>正在加载课程…</span> <button type="button" class="outline" hidden>重新加载</button></div></section><div id="turn"></div></div></main>
 <div id="player" hidden></div>
 <dialog id="panel"></dialog>
 <div id="toast" role="status"></div>
@@ -7785,6 +7814,381 @@ window.hiyoriTimings={"884a96b941a5c9e0":[0,2647,6164,9642,12789,16132,19541,221
 </script>
 <script>
 'use strict'
+// Listening position and device preferences are separate from cloud answer records.
+const listenTools=(()=>{
+ let deadline=0,endLesson=false,timer=0,owner='',copies=1,last='',trackOwner='',loadingEntry=0
+ const identity=()=>account?.id()||'guest'
+ const key=kind=>'hiyori.audio.'+kind+'.'+identity()
+ const store=(kind,value)=>{
+  try{if(value===null)localStorage.removeItem(key(kind));else localStorage.setItem(key(kind),JSON.stringify(value))}catch{}
+ }
+ function user(){
+  if(owner===identity())return
+  owner=identity();last='';trackOwner='';loadingEntry++
+  copies=Number(loadJSON(key('copies')))
+  if(!Number.isInteger(copies)||copies<1||copies>5)copies=1
+  cancelTimer()
+ }
+ function cancelTimer(){
+  deadline=0;endLesson=false;clearInterval(timer);timer=0
+ }
+ const modeNow=()=>endLesson?0:state.mode
+ const count=()=>overlaySound||panel.open&&panel.className==='intro'?1:copies
+ const clock=()=>{
+  if(endLesson)return '本课结束'
+  if(!deadline)return ''
+  const t=Math.max(0,Math.ceil((deadline-Date.now())/1000))
+  return Math.floor(t/60)+':'+pad(t%60)
+ }
+ function tick(){
+  if(deadline&&Date.now()>=deadline){
+   cancelTimer()
+   if(queue.length)stop()
+   toast('定时已到，播放已停止')
+   if(panel.open&&panel.classList.contains('playSetup'))settings(true)
+   return true
+  }
+  for(const el of $$('.timeLeft'))el.textContent=clock()
+  return false
+ }
+ function options(){
+  const list=[1,2,3,4,5].map(n=>n+' 遍')
+  const durations=['关闭','15 分钟','30 分钟','60 分钟','播完本课']
+  if(deadline)durations.push('计时中')
+  return '<div class="setting">每条播放'+choices('copies',list,copies-1,'','','每条播放次数')+'</div>'+
+   '<div class="setting">跟读间隔'+choices('gap',gaps.map(v=>v?v+' 秒':'无间隔'),gaps.indexOf(state.gap),'','','跟读间隔')+'</div>'+
+   '<div class="setting">定时停止 <small class="timeLeft">'+(deadline?clock():'')+'</small>'+choices('sleep',durations,endLesson?4:deadline?5:0,'','','定时停止')+'</div>'+
+   '<p class="playNote">播完本课会顺序播到当前列表末尾。计时从设置时开始，暂停时也计时。手机锁屏后，系统可能延迟定时停止。</p>'
+ }
+ function change(a,i){
+  if(a==='copies'){
+   copies=i+1;store('copies',copies);return
+  }
+  if(a!=='sleep'||i===5)return
+  cancelTimer()
+  if(i===4){
+   endLesson=true
+   if(queue.length&&!overlaySound){
+    if(queue[at][2]?.example)queue[at][2].repeat=false
+    if(queue.length>1)series=true
+   }
+  }else if(i){
+   deadline=Date.now()+[0,15,30,60][i]*60000
+   timer=setInterval(tick,1000)
+  }
+ }
+ function remember(){
+  if(!queue.length||trackOwner!==identity()||overlaySound||at<0||!queue[at])return
+  const entry=queue[at],info=entry[2]
+  if(info===true||(!info?.example&&!info?.drill&&(state.tab>2||entry.length!==2)))return
+  const data={v:volume,l:state.id,tab:state.tab,idx:at,passage,wordScope,filter,file:entry[1],series,round}
+  if(info?.example){
+   if(state.tab!==0)return
+   data.example=info.example
+  }else if(info?.drill){
+   if(state.tab!==5||!$('.pp'))return
+   const c=currentDrill()
+   const g=drillGroups(c,false)[info.group]
+   if(!g||!g[1].some(t=>t[1]===entry[1]))return
+   Object.assign(data,{src:c.src,group:info.group,set:c.i,pos:c.pos})
+  }
+  const json=JSON.stringify(data)
+  if(last!==json){last=json;store('last',data)}
+ }
+ function saved(){
+  const r=loadJSON(key('last'))
+  if(!r||![0,1,2,5].includes(r.tab)||!Number.isInteger(r.l)||!Number.isInteger(r.v)||!books[r.v]?.[r.l]||!Number.isInteger(r.idx)||r.idx<0||!Number.isInteger(r.round))return
+  return r
+ }
+ function card(){
+  user()
+  const el=$('#continueHere')
+  if(!el)return
+  const r=saved()
+  el.hidden=!!queue.length||!r||owner==='guest'&&!!loadJSON('hiyori.login.v1')?.user
+  if(el.hidden){el.replaceChildren();return}
+  const name=r.example?'例句':r.tab===5?(r.src==='t'?'教材练习':'配套练习册'):tabs[r.tab]
+  const unit=r.tab===0&&!r.example?'词':'句'
+  const sub=r.tab===5?'第 '+(r.pos+1)+' 题':(r.tab===0&&!r.example?['','课内','补充'][r.wordScope]||'':'')+'第 '+(r.idx+1)+' '+unit
+  el.innerHTML=btn('continueAudio',icon('play',14)+'继续听 <span>'+titles[r.v]+' · 第 '+pad(r.l+1)+' 课 · '+name+' · '+sub+'</span>','continuePlay')+ib('forgetAudio','close','清除本机续播位置','',16)
+ }
+ function begin(){
+  user();loadingEntry++;trackOwner=owner
+  $('#continueHere').hidden=true
+ }
+ function finish(natural){
+  if(natural&&trackOwner===identity()&&queue.length&&!overlaySound){
+   if(saved()?.file===queue[at]?.[1]||last&&series)store('last',null)
+   last=''
+   if(endLesson)cancelTimer()
+  }
+  trackOwner=''
+ }
+ function forget(){last='';store('last',null);card()}
+ function restore(){
+  const r=saved()
+  if(!r)return
+  const v=r.v,l=r.l
+  if(r.tab===5&&!['w','t'].includes(r.src))return forget()
+  switchBook(v,l,r.tab)
+  let items=[]
+  const fail=()=>{forget();toast('原播放范围已变化，请重新选择内容')}
+  function play(q){
+   let i=q[r.idx]?.[1]===r.file?r.idx:q.findIndex(x=>x[1]===r.file)
+   if(i<0)return fail()
+   start(q,i,!!r.series,false,Math.max(0,Math.min(copies-1,r.round)))
+  }
+  if(r.tab===5){
+   if(![r.set,r.pos,r.group].every(x=>Number.isInteger(x)&&x>=0))return fail()
+   state.work[l+'-src']=r.src
+   if(!ppGroups()[r.set]||r.pos>=ppGroups()[r.set].count)return fail()
+   const prefix=l+'-'+ppStore()
+   state.work[prefix]=String(r.set)
+   state.work[prefix+r.set+'-pos']=String(r.pos)
+   save();body()
+   const token=++loadingEntry,n=wbNum()
+   function ready(trial=0){
+    if(token!==loadingEntry||wbNum()!==n||state.tab!==5||queue.length)return
+    if(!drillData.has(n)){
+     if(trial<120&&!drillErrors.has(n))return setTimeout(()=>ready(trial+1),100)
+     return toast('语音还未就绪，请稍后重试')
+    }
+    const c=currentDrill()
+    if(c.pos!==r.pos||c.src!==r.src||c.i!==r.set)return
+    const group=drillGroups(c,false)[r.group]
+    if(!group)return fail()
+    play(group[1].map(([txt,id])=>[txt,id,{drill:true,group:r.group}]))
+    $('.worksheet')?.scrollIntoView({block:'start'})
+   }
+   return ready()
+  }
+  wordScope=[0,1,2].includes(r.wordScope)?r.wordScope:0
+  filter=[0,1,2,3,4].includes(r.filter)?r.filter:0
+  passage=[0,1,2].includes(r.passage)?r.passage:0
+  body()
+  if(r.example){
+   items=study.exampleQueue()
+   if(!r.series){
+    const x=items.find(x=>x[1]===r.file)
+    if(!x)return fail()
+    items=[x]
+   }
+  }else items=tracks()
+  play(items)
+ }
+ function init(){
+  audio.addEventListener('playing',()=>{if(!tick())remember()})
+  audio.addEventListener('timeupdate',()=>{if(playing&&!preparing&&!tick())remember()})
+  document.addEventListener('visibilitychange',()=>{tick();remember()})
+  window.addEventListener('pagehide',remember)
+  window.addEventListener('pageshow',()=>{tick();card()})
+  card()
+ }
+ return {modeNow,count,options,clock,tick,change,remember,card,begin,finish,forget,restore,init,
+  get endLesson(){return endLesson}}
+})()
+
+// Build one local PCM recording for customised repetitions and pauses. One
+// continuous media element can advance without a JavaScript timer between clips.
+async function makePracticeTrack(seq,count,gap,speed,signal){
+ const ctx=new OfflineAudioContext(1,1,22050)
+ const response=await fetch('listen/'+seq.file+'.m4a',{signal})
+ if(!response.ok)throw Error('audio')
+ const decoded=await ctx.decodeAudioData(await response.arrayBuffer())
+ if(signal.aborted)throw Error('cancel')
+ const hz=decoded.sampleRate,data=decoded.getChannelData(0)
+ const blank=Math.round(gap*speed*hz),silence=new Blob([new Uint8Array(blank*2)])
+ const parts=[],points=[],strides=[],lengths=[]
+ let frames=0
+ for(let i=0;i<seq.points.length-1;i++){
+  const first=Math.round(seq.points[i]*hz),final=i===seq.points.length-2
+  const last=Math.min(data.length,Math.round((seq.points[i+1]-(final?0:recordedGap))*hz))
+  if(last<=first)throw Error('clip')
+  const pcm=new Int16Array(last-first)
+  for(let j=first;j<last;j++)pcm[j-first]=Math.max(-32768,Math.min(32767,Math.round(data[j]*32768)))
+  const clip=new Blob([pcm])
+  points.push(frames/hz)
+  lengths.push(pcm.length/hz)
+  strides.push((pcm.length+blank)/hz)
+  for(let k=0;k<count;k++){
+   parts.push(clip);frames+=pcm.length
+   if(!final||k<count-1){parts.push(silence);frames+=blank}
+  }
+ }
+ points.push(frames/hz)
+ const head=new DataView(new ArrayBuffer(44))
+ const word=(i,s)=>{for(let k=0;k<s.length;k++)head.setUint8(i+k,s.charCodeAt(k))}
+ const u32=(i,v)=>head.setUint32(i,v,true),u16=(i,v)=>head.setUint16(i,v,true)
+ word(0,'RIFF');u32(4,36+frames*2);word(8,'WAVE');word(12,'fmt ');u32(16,16)
+ u16(20,1);u16(22,1);u32(24,hz);u32(28,hz*2);u16(32,2);u16(34,16);word(36,'data');u32(40,frames*2)
+ return {...seq,points,lengths,strides,count,url:URL.createObjectURL(new Blob([head.buffer,...parts],{type:'audio/wav'}))}
+}
+
+</script>
+<script>
+'use strict'
+const downloads=(()=>{
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-19',meta='/__hiyori_cache_record'
+ const size=n=>(n/1000000).toFixed(1)+' MB'
+ const label=n=>titles[Math.floor(n/100)-1]+' · 第 '+pad(n%100)+' 课'
+ const supported=()=>window.isSecureContext&&'caches' in window&&'serviceWorker' in navigator
+ let active=null,seq=0
+ const write=(c,data)=>c.put(meta,new Response(JSON.stringify(data)))
+ const read=async c=>(await c.match(meta))?.json()
+ const info=async n=>{
+  const name=n?prefix+n:shell
+  return await caches.has(name)?read(await caches.open(name)):null
+ }
+ const button=(action,text,cls='outline')=>'<button type="button" data-cache="'+action+'" class="'+cls+'">'+text+'</button>'
+ function progress(){
+  const el=$('#cacheActive')
+  if(!el||!active)return
+  const {n,total,bytes}=active
+  if(!el.querySelector('progress'))el.innerHTML='<b>'+label(n)+'</b><div></div><progress></progress>'+button('pause','暂停')
+  el.querySelector('div').textContent=total?size(bytes)+' / '+size(total):'正在保存离线页面…'
+  const bar=el.querySelector('progress')
+  bar.max=total||1;bar.value=bytes
+ }
+ async function show(note=''){
+  const id=++seq,n=wbNum()
+  modal('离线课程','<div id="cacheView">正在读取本机课程…</div>','offlinePanel')
+  const body=$('#cacheView')
+  if(!supported()){
+   body.textContent='当前浏览器不支持离线保存，请用 Safari 或 Chrome 打开网站的 HTTPS 地址。';return
+  }
+  try{
+   const names=(await caches.keys()).filter(k=>k.startsWith(prefix)).sort()
+   const saved=(await Promise.all(names.map(k=>info(+k.slice(prefix.length))))).filter(Boolean)
+   const record=saved.find(x=>x.n===n)
+   const base=await info()
+   if(seq!==id||!body.isConnected)return
+   body.innerHTML='<div class="cacheHero"><strong>'+label(n)+'</strong><p>'+wbEsc(C().zh)+'</p>'+
+    (active?'<div id="cacheActive" role="status"></div>':record?.complete?'<div>本课已下载 · '+size(record.bytes)+'</div>':button('save:'+n,record?'继续下载':'下载本课','primary'))+'</div>'+
+    '<p role="status" class="cacheNote"></p><p>包含本课语音、练习和原页图片。首次下载另存约 9.4 MB 共用文件。下载时请保持页面打开，完成后可用当前浏览器离线学习。清理网站数据会移除下载。</p>'+
+    '<div class="cacheTotal">本机课程 · '+saved.filter(x=>x.complete).length+' 课'+(base?'　共用文件 '+size(base.bytes):'')+'</div>'+
+    saved.map(x=>'<div class="cacheItem"><button data-cache="open:'+x.n+'">'+label(x.n)+'<small>'+(x.complete?'已下载':'未完成')+' · '+size(x.bytes)+'</small></button>'+
+     (active?'':(!x.complete?button('save:'+x.n,'继续'):'')+button('remove:'+x.n,'删除'))+'</div>').join('')
+   $('.cacheNote').textContent=note
+   progress()
+   if(!record&&!active&&navigator.onLine){
+    const start=body.querySelector('[data-cache^="save:"]')
+    fetch('offline/'+n+'.json').then(r=>r.json()).then(rows=>{
+     if(id===seq&&start?.isConnected)start.textContent='下载本课 · '+size(rows.reduce((s,x)=>s+x[1],0))
+    }).catch(()=>{})
+   }
+  }catch{body.textContent='无法访问浏览器存储，请检查剩余空间或隐私设置。'}
+ }
+ async function get(path,signal){
+  const ctrl=new AbortController(),cancel=()=>ctrl.abort()
+  if(signal.aborted)throw Error('pause')
+  signal.addEventListener('abort',cancel,{once:true})
+  const timeout=setTimeout(cancel,45000)
+  try{
+   const res=await fetch(path,{signal:ctrl.signal,cache:'reload',credentials:'omit'})
+   if(res.status!==200||res.redirected)throw Error('network')
+   const blob=await res.blob()
+   if(!blob.size||(!path.endsWith('.html')&&blob.type.includes('text/html')))throw Error('file')
+   return blob
+  }finally{clearTimeout(timeout);signal.removeEventListener('abort',cancel)}
+ }
+ async function pool(list,task){
+  let cursor=0,error
+  await Promise.all(Array.from({length:5},async()=>{
+   while(cursor<list.length&&!error){
+    const entry=list[cursor++]
+    try{await task(entry)}catch(e){error=e}
+   }
+  }))
+  if(error)throw error
+ }
+ async function core(signal){
+  if((await info())?.complete)return
+  const c=await caches.open(shell)
+  const home=await get('index.html',signal)
+  const html=await home.text()
+  const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
+  if(!scripts.includes('app.js?v=listen19'))throw Error('version')
+  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=listen19',
+    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=stable18']
+  let bytes=home.size
+  await c.put('index.html',new Response(home))
+  await pool(paths,async path=>{
+   const blob=await get(path,signal)
+   await c.put(path,new Response(blob));bytes+=blob.size
+  })
+  await write(c,{bytes,complete:true})
+ }
+ async function save(n){
+  if(active)return
+  const ctrl=new AbortController(),signal=ctrl.signal
+  const job=active={n,ctrl,bytes:0,total:0}
+  refresh()
+  let note='',cache
+  const record=complete=>write(cache,{n,bytes:job.bytes,total:job.total,complete})
+  try{
+   const reg=await navigator.serviceWorker.register('sw.js',{scope:'/'})
+   await navigator.serviceWorker.ready
+   if(!reg.active)throw Error('worker')
+   const manifest=JSON.parse(await (await get('offline/'+n+'.json',signal)).text())
+   await core(signal)
+   job.total=manifest.reduce((s,item)=>s+item[1],0)
+   cache=await caches.open(prefix+n)
+   const urls=new Set((await cache.keys()).map(req=>new URL(req.url).pathname.slice(1)))
+   const needed=manifest.filter(([path,len])=>{
+    if(!urls.has(path))return true
+    job.bytes+=len;return false
+   })
+   await record(false)
+   let i=0
+   await pool(needed,async([path,len])=>{
+    if(!/^(voice|listen|practice-voice|pages[234]?|exercises)\/[\w/-]+\.(m4a|js|webp)$/.test(path))throw Error('path')
+    let blob
+    for(let attempt=0;attempt<3;attempt++){
+     try{
+      blob=await get(path,signal)
+      if(blob.size!==len)throw Error('size')
+      break
+     }catch(e){
+      if(signal.aborted||attempt===2)throw e
+      await new Promise(r=>setTimeout(r,500*(attempt+1)))
+     }
+    }
+    await cache.put(path,new Response(blob))
+    job.bytes+=len
+    if(++i%12===0)await record(false)
+    progress()
+   })
+   await record(true)
+   note=label(n)+' 已可离线使用。'
+   toast(note)
+  }catch(e){
+   if(cache)await record(false).catch(()=>{})
+   note=signal.aborted?'已暂停，稍后可继续下载。':e.name==='QuotaExceededError'?'存储空间不足，请移除不需要的课后重试。':'下载未完成，请检查网络后重试。'
+   if(!$('#cacheView'))toast(note)
+  }finally{active=null;refresh(note)}
+ }
+ function refresh(note){if($('#cacheView')&&panel.open)show(note)}
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-cache]')
+  if(!b)return
+  const [op,s]=b.dataset.cache.split(':'),n=Number(s)
+  if(op==='list')return show()
+  if(op==='pause')return active?.ctrl.abort()
+  if(op==='save')return save(n)
+  if(op==='open'){closePanel();return switchBook(Math.floor(n/100)-1,n%100-1,0)}
+  if(op==='remove'){b.dataset.cache='delete:'+n;b.textContent='确认删除';return}
+  if(op==='delete'&&!active){
+   await caches.delete(prefix+n)
+   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await caches.delete(shell)
+   refresh('已移除本课离线文件，学习记录已保留。')
+  }
+ })
+ return {show}
+})()
+
+</script>
+<script>
+'use strict'
 const study=(()=>{
 const db=typeof studyData!=='undefined'?studyData:null
 const esc=s=>wbEsc(String(s))
@@ -7978,11 +8382,12 @@ function play(k,repeat=false){
  const d=data(k)
  start([[esc(d.t),d.a,{example:k,repeat}]],0,false,panel.open)
 }
-function allExamples(){
+function exampleQueue(){
  const list=rows().map(o=>data(id(o.i)))
  const uniq=Array.from(new Map(list.map(d=>[d.a,d])).values())
- start(uniq.map(d=>[esc(d.t),d.a,{example:d.key,list:true}]),0,true)
+ return uniq.map(d=>[esc(d.t),d.a,{example:d.key,list:true}])
 }
+function allExamples(){start(exampleQueue(),0,true)}
 function library(){
  const saved=ids().filter(k=>get(k,'e'))
  const top=panel.open&&panel.className==='sx-panel'?$('.modalbody').scrollTop:0
@@ -8144,7 +8549,7 @@ document.addEventListener('click',e=>{
  case 'retry':if(run)return begin(run.bad,run.kind);return
  }
 })
-return {bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+return {exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
 })()
 
 </script>
@@ -8152,6 +8557,7 @@ return {bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,up
 'use strict'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], pad=x=>String(x).padStart(2,'0')
 const paths={
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a8 6 0 0 1 16 0v1',
  menu:'M3 6h18M3 12h18M3 18h18', list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0ZM16 16l5 5',
@@ -8286,6 +8692,7 @@ function rubyControl(){
  return `<button type="button" class="rubySwitch" data-do="ruby" role="switch" aria-checked="${showRuby}" aria-label="假名注音">假名注音<i aria-hidden="true"></i></button>`
 }
 function heading(){
+ listenTools.card()
  let c=C()
  $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
  $('#tabs').innerHTML=[0,1,2,5,3,4].map(i=>btn('tab:'+i,icon(symbols[i],19)+tabs[i]+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
@@ -8469,15 +8876,19 @@ function highlight(){
 function clearKana(){
  panel.querySelectorAll('.reading').forEach(el=>el.classList.remove('reading'))
 }
-function stop(){
+function stop(natural=false){
+ listenTools.finish(natural===true)
+ releasePractice()
+ round=0
  clearKana()
  generation++;clearWait()
  sequence=null;combinedFailed=false;pending=null
  audio.onended=audio.onerror=null;audio.loop=false;audio.pause()
  playing=false;queue=[];overlaySound=false
- listening.release();$('#player').hidden=true;highlight()
+ listening.release();$('#player').hidden=true;highlight();listenTools.card()
 }
 function updateSeek(){
+ if(preparing)return
  const input=$('#lineSeek')
  if(!input||!Number.isFinite(audio.duration)||audio.duration<=0)return
  const clock=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
@@ -8491,7 +8902,7 @@ audio.addEventListener('timeupdate',()=>{syncTrack();updateSeek()})
 audio.addEventListener('seeked',()=>{syncTrack();updateSeek()})
 audio.addEventListener('loadedmetadata',()=>{seekWhenReady();updateSeek()})
 $('#player').addEventListener('input',e=>{
- if(e.target.id!=='lineSeek'||!Number.isFinite(audio.duration))return
+ if(preparing||e.target.id!=='lineSeek'||!Number.isFinite(audio.duration))return
  const waiting=!!waitId
  if(waiting)clearWait()
  audio.currentTime=segmentStart()+Math.min(e.target.valueAsNumber,Math.max(0,segmentLength()-.04))
@@ -8506,52 +8917,61 @@ function updatePlayer(){
  const drill=queue[at][2]?.drill
  $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${pad(at+1)} / ${pad(queue.length)}</small></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
  if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
 }
-function start(q,i=0,multi=false,silent=false){
+function start(q,i=0,multi=false,silent=false,turn=0){
  if(!q.length)return toast('当前没有可播放的内容')
- stop();queue=q;at=i;series=multi;overlaySound=silent;playNow()
+ stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow()
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
 // Match the exact current queue, never an entire exercise with undisclosed answers.
 // Keeping the same native media resource lets Safari advance while the tab is suspended.
-let sequence=null,combinedFailed=false,held=false,pending=null,delayedAt=-1
+let sequence=null,combinedFailed=false,pending=null,round=0,prepared=null,preparing=null
 const recordedGap=14333/22050
+const playbackMode=()=>listenTools.modeNow()
+function releasePractice(){
+ preparing?.abort()
+ preparing=null
+ if(prepared)URL.revokeObjectURL(prepared.url)
+ prepared=null
+}
 function sequenceForQueue(){
- if(combinedFailed||overlaySound||queue[at]?.[2]?.repeat||queue.length<2||state.mode>1||(!series&&state.mode!==1))return null
- const key=queue.map(item=>item[1]).join(' ')
- const file=window.hiyoriListeningFiles?.[key]
+ if(combinedFailed||overlaySound||queue[at]?.[2]?.repeat||queue.length<2||playbackMode()>1||(!series&&playbackMode()!==1))return null
+ const file=window.hiyoriListeningFiles?.[queue.map(x=>x[1]).join(' ')]
  const ms=file&&window.hiyoriTimings?.[file]
  if(!ms||ms.length!==queue.length+1)return null
- return {file,points:ms.map(x=>x/1000)}
+ const count=listenTools.count()
+ const custom=count!==1||state.gap!==.65||state.speed!==1
+ const signature=custom?[file,count,state.gap,state.speed].join(':'):file
+ if(signature===prepared?.signature)return prepared
+ return {file,points:ms.map(x=>x/1000),signature,custom,count}
 }
-function segmentStart(){return sequence?sequence.points[at]:0}
+function segmentStart(){
+ if(!sequence)return 0
+ return sequence.points[at]+(sequence.strides?.[at]||0)*round
+}
 function segmentLength(){
  if(!sequence)return audio.duration
- return sequence.points[at+1]-segmentStart()-(at+1<queue.length?recordedGap:0)
+ if(sequence.lengths)return sequence.lengths[at]
+ return sequence.points[at+1]-sequence.points[at]-(at+1<queue.length?recordedGap:0)
 }
 function withinClip(){
+ if(preparing)return 0
  return Math.max(0,Math.min(segmentLength()||0,(pending??audio.currentTime)-segmentStart()))
 }
 function nativeLoop(){
- if(sequence)return state.mode===1
+ if(listenTools.endLesson)return false
+ if(sequence)return playbackMode()===1
  const item=queue[at]?.[2]
  if(!queue.length||panel.open&&panel.className==='intro')return false
- const repeat=item?.example&&(!series||item.repeat)?item.repeat:!overlaySound&&(state.mode===2||state.mode!==0&&queue.length===1)
+ const repeat=item?.example&&(!series||item.repeat)?item.repeat:!overlaySound&&(playbackMode()===2||playbackMode()!==0&&queue.length===1)
  return !!repeat&&(state.gap===0||document.hidden)
 }
-function clearWait(){
- clearTimeout(waitId);waitId=0;held=false
-}
-function endHold(){
- if(!held)return
- clearWait()
- if(playing)resume(generation)
-}
+function clearWait(){clearTimeout(waitId);waitId=0}
 function displayTrack(){
  highlight()
  updatePlayer()
@@ -8568,37 +8988,22 @@ function displayTrack(){
   if(rect&&(rect.top<85||rect.bottom>innerHeight-145))el.scrollIntoView({block:'center',behavior:'smooth'})
  }
 }
+
 function syncTrack(){
- if(!sequence||pending!==null||!audio.readyState||audio.ended)return
+ if(!sequence||preparing||pending!==null||!audio.readyState||audio.ended)return
  const t=audio.currentTime
  let i=at
  while(i+1<queue.length&&sequence.points[i+1]<=t)i++
  while(i>0&&sequence.points[i]>t)i--
- if(at!==i){
-  at=i;delayedAt=-1
+ const turn=sequence.strides?Math.max(0,Math.min(sequence.count-1,Math.floor((t-sequence.points[i])/sequence.strides[i]))):0
+ if(at!==i||round!==turn){
+  at=i;round=turn
+  listenTools.remember()
   if(!document.hidden){displayTrack();listening.caption()}
- }
- // The continuous file contains the default gap. Only adjust other intervals in the foreground.
- if(document.hidden||held||!playing||audio.paused||audio.seeking||i+1>=queue.length||state.gap===.65)return
- const remaining=sequence.points[i+1]-t
- if(remaining>recordedGap||delayedAt===i)return
- if(state.gap===0){
-  const next=sequence.points[i+1],ranges=audio.seekable
-  for(let r=0;r<ranges.length;r++){
-   if(ranges.start(r)<=next&&next<ranges.end(r)){
-    delayedAt=i
-    audio.currentTime=next
-    break
-   }
-  }
- }else{
-  delayedAt=i;held=true
-  audio.pause()
-  waitId=setTimeout(endHold,Math.max(0,state.gap-recordedGap/state.speed)*1000)
  }
 }
 function seekWhenReady(){
- if(pending!==null&&audio.readyState){
+ if(pending!==null&&audio.readyState&&!preparing){
   const target=pending
   pending=null
   audio.currentTime=target
@@ -8608,15 +9013,17 @@ function moveTrack(direction){
  if(!queue.length)return
  syncTrack()
  if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
+ round=0
  at=(at+direction+queue.length)%queue.length
  playNow()
 }
-function applyMode(){
+function applyMode(clearRepeat=true){
  if(!queue.length)return
- if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
+ if(clearRepeat&&series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
  const target=sequenceForQueue()
- if(!!target!==!!sequence){
-  const position=withinClip()
+ if(preparing||target?.signature!==sequence?.signature||waitId){
+  const position=waitId?0:withinClip()
+  round=Math.min(round,listenTools.count()-1)
   playNow(position,playing)
  }else audio.loop=nativeLoop()
 }
@@ -8627,41 +9034,67 @@ function fallback(id){
  return true
 }
 function playNow(offset=0,shouldPlay=true){
+ if(listenTools.tick())return
  clearWait()
  const id=++generation
- delayedAt=-1
  const prev=sequence
+ preparing?.abort();preparing=null
  sequence=sequenceForQueue()
- const same=sequence&&sequence.file===prev?.file&&!audio.error
+ const same=sequence&&sequence.signature===prev?.signature&&!audio.error
  pending=null
  audio.onended=null
  audio.onerror=null
- if(!same){
-  audio.src=sequence?'listen/'+sequence.file+'.m4a':'voice/'+queue[at][1]+'.m4a'
+ playing=shouldPlay
+ if(sequence?.custom&&!sequence.url){
+  const ctl=preparing=new AbortController()
+  const source=sequence
+  sequence=null
+  audio.pause()
+  displayTrack()
+  const timeout=setTimeout(()=>ctl.abort(),18000)
+  makePracticeTrack(source,source.count,state.gap,state.speed,ctl.signal).then(track=>{
+   if(id!==generation){URL.revokeObjectURL(track.url);return}
+   releasePractice()
+   prepared=track
+   playNow(offset,playing)
+  }).catch(()=>{
+   if(id!==generation)return
+   preparing=null;combinedFailed=true
+   playNow(offset,playing)
+  }).finally(()=>clearTimeout(timeout))
+  return
  }
+ if(!same)audio.src=sequence?(sequence.url||'listen/'+sequence.file+'.m4a'):'voice/'+queue[at][1]+'.m4a'
  if(same||segmentStart()+offset>0){
   pending=segmentStart()+offset
   seekWhenReady()
  }
  audio.defaultPlaybackRate=audio.playbackRate=state.speed
  audio.loop=nativeLoop()
- playing=shouldPlay
  displayTrack()
  audio.onerror=()=>{
   if(!audio.error||id!==generation||fallback(id))return
-  stop();toast('音频加载失败，请稍后重试。')
+  stop();toast('音频加载失败，请检查网络或下载本课。')
  }
  audio.onended=()=>{
-  if(id!==generation)return
-  const item=queue[at]?.[2]
-  if(sequence)return state.mode===1?moveTrack(1):stop()
-  if(item?.repeat){waitId=setTimeout(()=>{if(id===generation)playNow()},state.gap*1000);return}
-  if(item?.example&&!series||overlaySound||(!series&&!state.mode))return stop()
-  if((state.mode===0||panel.open&&panel.className==='intro')&&at===queue.length-1)return stop()
+  if(id!==generation||listenTools.tick())return
+  const item=queue[at]?.[2],mode=playbackMode()
+  if(sequence)return mode===1?moveTrack(1):stop(true)
+  const repeat=item?.repeat&&!listenTools.endLesson
+  const more=!repeat&&round+1<listenTools.count()
+  const last=item?.example&&!series||overlaySound||(!series&&!mode)||
+    (mode===0||panel.open&&panel.className==='intro')&&at===queue.length-1
+  if(!more&&!repeat&&last)return stop(true)
   waitId=setTimeout(()=>{
-   if(id!==generation)return
-   if(state.mode===3&&queue.length>1&&!(panel.open&&panel.className==='intro'))at=(at+1+Math.floor(Math.random()*(queue.length-1)))%queue.length
-   else if(state.mode!==2||panel.open&&panel.className==='intro')at=(at+1)%queue.length
+   if(id!==generation||listenTools.tick())return
+   if(more)round++
+   else{
+    round=0
+    if(!repeat){
+     if(mode===3&&queue.length>1&&!(panel.open&&panel.className==='intro'))at=(at+1+Math.floor(Math.random()*(queue.length-1)))%queue.length
+     else if(mode!==2||panel.open&&panel.className==='intro')at=(at+1)%queue.length
+    }
+   }
    playNow()
   },state.gap*1000)
  }
@@ -8669,29 +9102,35 @@ function playNow(offset=0,shouldPlay=true){
  else{audio.pause();listening.status(audio)}
 }
 document.addEventListener('visibilitychange',()=>{
- if(!queue.length)return
+ if(!queue.length||preparing||listenTools.tick())return
  audio.loop=nativeLoop()
- if(document.hidden)endHold()
- else if(sequence){syncTrack();displayTrack();listening.caption();updateSeek()}
+ if(!document.hidden&&sequence){syncTrack();displayTrack();listening.caption();updateSeek()}
 })
+
 // Mirror system controls without overriding a pause initiated by iOS.
 audio.addEventListener('playing',()=>{
- if(!queue.length||audio.paused)return
+ if(!queue.length||audio.paused||preparing)return
  if(!playing){playing=true;updatePlayer()}
  listening.status(audio)
 })
 audio.addEventListener('pause',()=>{
- if(!queue.length||!audio.paused||audio.ended||audio.error||waitId)return
+ if(!queue.length||preparing||!audio.paused||audio.ended||audio.error||waitId)return
  if(playing){playing=false;updatePlayer()}
  listening.status(audio)
 })
 function resume(id){
+ if(preparing||listenTools.tick())return
  listening.regular()
- audio.play().catch(e=>{if(generation===id&&e.name!=='AbortError'&&!fallback(id)){stop();toast('播放失败，请用 Safari 或 Chrome 打开，并保留 voice 文件夹。')}})
+ audio.play().catch(e=>{
+  if(generation!==id||e.name==='AbortError')return
+  if(e.name==='NotAllowedError'){playing=false;updatePlayer();toast('音频已准备好，请点播放继续');return}
+  if(!fallback(id)){stop();toast('播放失败，请检查网络或下载本课。')}
+ })
 }
 function pause(){
  if(!queue.length)return
- if(playing){if(held)clearWait();else clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
+ if(preparing){playing=!playing;updatePlayer();return}
+ if(playing){clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
  else if(audio.ended||waitId){playNow();return}
  else{playing=true;resume(generation)}
  updatePlayer()
@@ -8789,10 +9228,10 @@ async function restore(file){
 closePanel();stop();resetPractice();render();toast('已合并学习进度和收藏')
  }catch{const el=$('#restoreNote');if(el)el.textContent='无法读取，请选择本站导出的进度文件。'}
 }
-function settings(){
- modal('学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放间隔${choices('gap',['无间隔','0.65 秒','1.5 秒','3 秒','5 秒'],gaps.indexOf(state.gap),'','','播放间隔')}</div><div class="setting">播放模式${mode()}</div>
+function settings(short=false){
+ modal(short?'播放设置':'学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放模式${mode()}</div>${listenTools.options()}<button type="button" class="setting cacheLink" data-cache="list">${icon('download',18)}离线课程 <small>下载或管理</small>${icon('right',16)}</button>`+(short?'':`
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`)
+ <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
 }
 function search(){
  modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
@@ -8832,10 +9271,20 @@ document.addEventListener('change',e=>{
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='volume')return switchBook(i)
- if(a==='mode'){state.mode=i;applyMode()}
- if(a==='speed'){state.speed=rates[i];audio.defaultPlaybackRate=audio.playbackRate=state.speed}
- if(a==='gap'){state.gap=gaps[i];endHold();audio.loop=nativeLoop()}
- if(x.closest('#player')&&queue[at]?.[2]?.drill){save();updatePlayer();return}
+ if(['mode','speed','gap','copies','sleep'].includes(a)){
+  if(a==='mode'){state.mode=i;if(listenTools.endLesson)listenTools.change('sleep',0)}
+  if(a==='speed'){state.speed=rates[i];audio.defaultPlaybackRate=audio.playbackRate=state.speed}
+  if(a==='gap')state.gap=gaps[i]
+  listenTools.change(a,i)
+  applyMode(a==='mode')
+  if(['gap','mode','speed'].includes(a))save()
+  if(state.tab<3){
+   for(const s of $$('.tools [data-select="'+a+'"]'))s.closest('label').outerHTML=a==='mode'?mode():speed()
+  }
+  updatePlayer()
+  if(panel.open&&x.closest('.setting'))settings(panel.className==='playSetup')
+  return
+ }
  if(a==='pg'){page=range[0]+i;showPage();return}
  if(a==='filter'){filter=i;stop()}
  if(a==='type'||a==='scope'){
@@ -8904,6 +9353,9 @@ document.addEventListener('click',e=>{
   if(typeof loadAccount==='function')loadAccount().then(()=>account?.open())
   return
  case 'settings':return settings()
+ case 'audioOptions':return settings(true)
+ case 'continueAudio':return listenTools.restore()
+ case 'forgetAudio':return listenTools.forget()
  case 'search':return search()
  case 'close':return closePanel()
  case 'stats':return stats()
@@ -8917,7 +9369,7 @@ document.addEventListener('click',e=>{
  case 'pgNext':page=Math.min(range[1],page+1);return showPage()
  case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return
  case 'title':return start([[C().ja,C().track,true]])
- case 'all':return start(tracks(),state.mode===3?Math.floor(Math.random()*tracks().length):0,true)
+ case 'all':return start(tracks(),playbackMode()===3?Math.floor(Math.random()*tracks().length):0,true)
  case 'play':return start(tracks(),i)
  case 'prev':case 'next':return moveTrack(a==='prev'?-1:1)
  case 'toggle':return pause()
@@ -9656,6 +10108,7 @@ document.addEventListener('click',e=>{
 }
 )
 
+listenTools.init()
 const entrySource=new URLSearchParams(location.search).get('src')==='t'?'t':'w';const entryBook=Number(new URLSearchParams(location.search).get('book'));volume=[1,2,3,4].includes(entryBook)?entryBook-1:volume;course=books[volume];all=bookWords[volume];state=states[volume];state.tab=5;state.work[state.id+'-src']=entrySource
 expanded.add(uid());resetPractice();render()
 if(state.id>3)$('#catalog').scrollTop=$('.selected').offsetTop-120
