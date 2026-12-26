@@ -2,6 +2,7 @@
 import {readFileSync, writeFileSync} from 'node:fs'
 const read = name => readFileSync(new URL(name,import.meta.url),'utf8')
 const html = read('index.html')
+  .replace('<template id="courseFiles">','').replace('</template>','')
   .replace('<title>日和日语','<title>随课练习 · 日和日语')
   .replace(/<link rel="stylesheet" href="style.css[^"]*">/,()=>'<style>'+read('style.css')+'</style>')
   .replace(/<script src="([^"?]+\.js)\?[^"]+"><\/script>/g,(_,file)=>{

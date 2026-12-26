@@ -82,10 +82,34 @@ function schedule(wait){
  clearTimeout(syncTimer)
  syncTimer=setTimeout(()=>sync(),wait)
 }
+// A workbook link describes the requested view, not an edit to lesson progress.
+// Apply it to the restored state only. Never send a fresh device's default lesson
+// to the server before reading the saved position.
+let entryView=false
+function withEntry(data){
+ if(entryView){
+  if([1,2,3,4].includes(entryBook))data.v=entryBook-1
+  const current=data.books[data.v]
+  current.tab=5
+  current.work[current.id+'-src']=entrySource
+ }
+ return data
+}
 function capture(){
  if(!user)return false
  const next=pack(), patch=delta(shadow,next)
  if(!hasKeys(patch))return true
+ if(entryView){
+  // Once the user navigates or answers, save the actual book, lesson and
+  // worksheet as one change, even when a link supplied part of that context.
+  const place=volume+'.place', lesson=volume+'.work.'+state.id+'-'
+  if('volume' in patch||place in patch||Object.keys(patch).some(k=>k.startsWith(lesson))){
+   entryView=false
+   patch.volume=volume
+   patch[place]=next[place]
+   if(state.tab===5)patch[lesson+'src']=next[lesson+'src']||'w'
+  }
+ }
  // Write only actual edits. An idle or stale tab must never overwrite another device.
  const r=outstanding||read(user.id)
  Object.assign(r.pending,patch)
@@ -115,7 +139,7 @@ async function exchange(me){
  const cloud=unpack(data)
  latest.data=pack(cloud.books,cloud.v)
  cache(me.id,latest)
- const result=unpack({...latest.data,...latest.pending})
+ const result=withEntry(unpack({...latest.data,...latest.pending}))
  const different=hasKeys(delta(shadow,pack(result.books,result.v)))
  // Do not interrupt an active exercise or audio playback with a remote lesson jump.
  const doingWork=state.tab===5&&(document.activeElement?.closest('.worksheet')||$('.wbKey[open]'))
@@ -142,15 +166,16 @@ function sync(){
  })
  return active
 }
-function changeUser(session){
+function changeUser(session,initial=false){
  const next=session?.user
  if((next?.id||null)===(user?.id||null))return
  closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);active=null;outstanding=null;writing=false;needsRefresh=false
+ entryView=!!next&&initial&&typeof entryBook!=='undefined'&&typeof entrySource!=='undefined'
  user=next?{id:next.id,name:next.email||'学习者'}:null
  if(!user){status='';display(guest(),true);return}
  const local=read(user.id)
  status='正在同步…'
- display(unpack({...local.data,...local.pending}),true)
+ display(withEntry(unpack({...local.data,...local.pending})),true)
  schedule(0)
 }
 function note(s){
@@ -303,14 +328,7 @@ auth=new HiyoriAuth.AuthClient({
  persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,fetch:timed
 })
 auth.onAuthStateChange((event,session)=>{
- if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))changeUser(session)
- // A direct workbook link should still open the requested volume after restoring a session.
- if(event==='INITIAL_SESSION'&&user&&typeof entryBook!=='undefined'){
-  const v=[1,2,3,4].includes(entryBook)?entryBook-1:volume
-  const next=states[v]
-  next.work[next.id+'-src']=typeof entrySource==='undefined'?'w':entrySource
-  switchBook(v,next.id,5)
- }
+ if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))changeUser(session,event==='INITIAL_SESSION')
 })
 window.addEventListener('online',()=>sync())
 document.addEventListener('visibilitychange',()=>{

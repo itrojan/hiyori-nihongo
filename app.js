@@ -371,7 +371,7 @@ function one(name,src){start([[name,src,true]],0,false,true)}
 let sequence=null,combinedFailed=false,held=false,pending=null,delayedAt=-1
 const recordedGap=14333/22050
 function sequenceForQueue(){
- if(combinedFailed||overlaySound||queue.length<2||state.mode>1||(!series&&state.mode!==1))return null
+ if(combinedFailed||overlaySound||queue[at]?.[2]?.repeat||queue.length<2||state.mode>1||(!series&&state.mode!==1))return null
  const key=queue.map(item=>item[1]).join(' ')
  const file=window.hiyoriListeningFiles?.[key]
  const ms=file&&window.hiyoriTimings?.[file]
@@ -390,7 +390,7 @@ function nativeLoop(){
  if(sequence)return state.mode===1
  const item=queue[at]?.[2]
  if(!queue.length||panel.open&&panel.className==='intro')return false
- const repeat=item?.example&&!series?item.repeat:!overlaySound&&(state.mode===2||state.mode!==0&&queue.length===1)
+ const repeat=item?.example&&(!series||item.repeat)?item.repeat:!overlaySound&&(state.mode===2||state.mode!==0&&queue.length===1)
  return !!repeat&&(state.gap===0||document.hidden)
 }
 function clearWait(){
@@ -456,11 +456,13 @@ function seekWhenReady(){
 function moveTrack(direction){
  if(!queue.length)return
  syncTrack()
+ if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
  at=(at+direction+queue.length)%queue.length
  playNow()
 }
 function applyMode(){
  if(!queue.length)return
+ if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
  const target=sequenceForQueue()
  if(!!target!==!!sequence){
   const position=withinClip()

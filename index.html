@@ -17,10 +17,11 @@
 </header>
 <div class="scrim" data-do="menu"></div>
 <aside><div id="sideTitle"></div><div id="catalog"></div><div id="stats"></div></aside>
-<main><div class="wrap"><div id="banner"></div><div id="tabs"></div><section id="content"></section><div id="turn"></div></div></main>
+<main><div class="wrap"><div id="banner"></div><div id="tabs"></div><section id="content"><div class="empty" role="status" id="startup"><span>正在加载课程…</span> <button type="button" class="outline" hidden>重新加载</button></div></section><div id="turn"></div></div></main>
 <div id="player" hidden></div>
 <dialog id="panel"></dialog>
 <div id="toast" role="status"></div>
+<template id="courseFiles">
 <script src="course.js?v=wordhear11"></script>
 <script src="book2.js?v=wordhear11"></script>
 <script src="book3.js?v=wordhear11"></script>
@@ -28,9 +29,10 @@
 <script src="exercises.js?v=practiceaudio14"></script>
 <script src="sentence-kana.js?v=textkana13"></script>
 <script src="study-data.js?v=listen10"></script>
-<script src="study.js?v=guides12"></script>
 <script src="listen/catalog.js?v=auto17"></script>
-<script src="app.js?v=auto17"></script>
+<script src="study.js?v=stable18"></script>
+<script src="app.js?v=stable18"></script>
+</template>
 <script>
 /* Retry transient failures without repeating registration or progress writes. */
 let loadingAccount
@@ -39,27 +41,63 @@ function loadAccount(){
  if(!loadingAccount)loadingAccount=accountScripts().finally(()=>{loadingAccount=null})
  return loadingAccount
 }
-async function accountScripts(){
- async function script(name){
-  for(let n=0;n<3;n++){
-   const ok=await new Promise(resolve=>{
-    const el=document.createElement('script')
-    el.src=name+'.js?v=plus9'+(n?'&retry='+n:'')
-    el.onload=()=>resolve(true)
-    el.onerror=()=>{el.remove();resolve(false)}
-    document.head.append(el)
-   })
-   if(ok)return true
-   if(n<2)await new Promise(resolve=>setTimeout(resolve,650*(n+1)))
-  }
-  return false
+async function loadScript(src){
+ for(let n=0;n<3;n++){
+  const ok=await new Promise(resolve=>{
+   const el=document.createElement('script')
+   el.src=src+(n?'&retry='+n:'')
+   el.onload=()=>resolve(true)
+   el.onerror=()=>{el.remove();resolve(false)}
+   document.head.append(el)
+  })
+  if(ok)return true
+  if(n<2)await new Promise(resolve=>setTimeout(resolve,500*(n+1)))
  }
+ return false
+}
+async function accountScripts(){
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'stable18':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')
 }
-loadAccount()
-window.addEventListener('online',loadAccount)
+async function startSite(){
+ const status=document.getElementById('startup')
+ function stalled(text){
+  if(!status?.isConnected)return
+  status.querySelector('span').textContent=text
+  const retry=status.querySelector('button')
+  retry.hidden=false
+  retry.onclick=()=>location.reload()
+ }
+ const timer=setTimeout(()=>stalled('课程加载较慢，请检查网络。'),9000)
+ try{
+  // The single-file practice entry already has the course scripts inlined.
+  const files=document.getElementById('courseFiles')
+  if(files){
+   const urls=Array.from(files.content.querySelectorAll('script'),s=>s.getAttribute('src'))
+   const entry=urls.filter(src=>/^(study|app)\.js\?/.test(src))
+   for(const src of entry){
+    const link=document.createElement('link')
+    link.rel='preload';link.as='script';link.href=src
+    document.head.append(link)
+   }
+   const data=urls.filter(src=>!entry.includes(src))
+   const ready=await Promise.all(data.map(async src=>{
+    // The audio player has a per-clip fallback if the listening index is unavailable.
+    return await loadScript(src)||src.startsWith('listen/')
+   }))
+   if(!ready.every(Boolean))throw Error('课程数据未加载完成')
+   for(const src of entry)if(!await loadScript(src))throw Error('课程程序未加载完成')
+  }
+  if(!document.getElementById('content').firstElementChild||status?.isConnected)throw Error('课程未显示')
+  loadAccount()
+  window.addEventListener('online',loadAccount)
+ }catch(err){
+  stalled('课程加载失败，请检查网络后重试。')
+ }finally{clearTimeout(timer)}
+}
+startSite()
 </script>
 </body>
 </html>

@@ -116,7 +116,7 @@ const title=d=>`<div class="sx-title">${button('pron:'+d.key,icon('audio',18),'i
 const active=()=>queue[at]?.[2]?.example
 function controls(d){
  const is=active()===d.key&&playing
- return `<div class="sx-controls">${button('hear:'+d.key,icon(is?'pause':'play',14)+(is?'停止':'听例句'),'sx-hear primary')+tap('repeat:'+d.key,icon('loop',15)+'循环',is&&queue[at][2].repeat)+button('star:'+d.key,icon('star',16,!!get(d.key,'e'))+(get(d.key,'e')?'已收藏':'收藏例句'),'sx-star')+button('gap:'+d.key,icon('quiz',16)+'挖空练习','sx-practice')}</div>`
+ return `<div class="sx-controls">${button('hear:'+d.key,icon(is?'pause':'play',14)+(is?'停止':'听例句'),'sx-hear primary')+tap('repeat:'+d.key,icon('loop',15)+'循环',!!(is&&queue[at][2].repeat))+button('star:'+d.key,icon('star',16,!!get(d.key,'e'))+(get(d.key,'e')?'已收藏':'收藏例句'),'sx-star')+button('gap:'+d.key,icon('quiz',16)+'挖空练习','sx-practice')}</div>`
 }
 function source(d){
  if(d.source==='+')return '<span class="sx-source">补充例句</span>'
@@ -181,7 +181,13 @@ function open(i){
 function play(k,repeat=false){
  if(active()===k&&playing){
   if(!repeat)return stop()
-  queue[at][2].repeat=!queue[at][2].repeat;paint();updatePlayer();return
+  const item=queue[at][2]
+  item.repeat=!item.repeat
+  // This phrase may be part of one long recording. Keep the list, but loop
+  // just this clip until the student switches back or skips to another item.
+  if(series)playNow(0)
+  else updatePlayer()
+  return
  }
  const d=data(k)
  start([[esc(d.t),d.a,{example:k,repeat}]],0,false,panel.open)
