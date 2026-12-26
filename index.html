@@ -30,10 +30,10 @@
 <script src="sentence-kana.js?v=textkana13"></script>
 <script src="study-data.js?v=listen10"></script>
 <script src="listen/catalog.js?v=auto17"></script>
-<script src="listening.js?v=listen19"></script>
-<script src="offline.js?v=listen19"></script>
+<script src="listening.js?v=sync20"></script>
+<script src="offline.js?v=sync20"></script>
 <script src="study.js?v=listen19"></script>
-<script src="app.js?v=listen19"></script>
+<script src="app.js?v=sync20"></script>
 </template>
 <script>
 /* Retry transient failures without repeating registration or progress writes. */
@@ -58,7 +58,7 @@ async function loadScript(src){
  return false
 }
 async function accountScripts(){
- const script=name=>loadScript(name+'.js?v='+(name==='account'?'stable18':'plus9'))
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'sync20':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')

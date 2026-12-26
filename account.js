@@ -78,10 +78,72 @@ function cache(id,r){
  try{localStorage.setItem(uidKey(id),JSON.stringify(r));outstanding=null}
  catch{outstanding=r;toast('浏览器存储空间不足，请保持页面打开并立即同步')}
 }
+let syncDue=0
 function schedule(wait){
+ const when=Date.now()+wait
+ if(syncDue&&syncDue<=when)return
  clearTimeout(syncTimer)
- syncTimer=setTimeout(()=>sync(),wait)
+ syncDue=when
+ syncTimer=setTimeout(()=>{syncDue=0;sync()},wait)
 }
+// Keep the small playback patch separate from lesson/answer diffs. Timestamps
+// belong to edits, never to reads or reconnects. A legacy local entry uses 1.
+const audioFields=['audioLast','audioCopies','audioTimer','speed','gap','mode']
+const audioKeys=new Set(audioFields.flatMap(k=>[k,k+'At']))
+const onlyAudio=data=>Object.fromEntries(Object.entries(data).filter(([k])=>audioKeys.has(k)))
+const hasNewAudio=r=>Object.keys(r.pending).some(k=>audioKeys.has(k))
+let syncedOnce=false,lastAudioWrite=0,authSession=null
+function audioPatch(r,k,value,legacy=false){
+ const stamp=k+'At'
+ if(legacy&&(r.pending[stamp]||r.data[stamp]))return
+ const prev=Number(r.pending[stamp]||r.data[stamp])||0
+ r.pending[k]=value
+ r.pending[stamp]=legacy?1:Math.max(Date.now(),Math.min(prev,Date.now()+30000)+1)
+}
+function audioEdit(k,value,urgent=false){
+ if(!user||!audioFields.includes(k))return
+ const r=outstanding||read(user.id)
+ audioPatch(r,k,value)
+ cache(user.id,r)
+ status='待同步';paint()
+ // Long playlists need periodic checkpoints even if items change every second.
+ const wait=urgent?0:Math.max(0,8000-(Date.now()-lastAudioWrite))
+ schedule(wait)
+}
+function flushAudio(leaving=false){
+ if(!user)return
+ const r=outstanding||read(user.id)
+ if(!hasNewAudio(r))return
+ if(leaving&&authSession?.user.id===user.id&&authSession.access_token){
+  // Safari can freeze the page before an asynchronous token lookup finishes.
+  // The queued edits remain available locally until a normal sync confirms them.
+  fetch(cfg.url+'/rest/v1/rpc/hiyori_sync_v2',{method:'POST',keepalive:true,
+   headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+authSession.access_token},
+   body:JSON.stringify({owner_id:user.id,changes:onlyAudio(r.pending),compact:true})}).catch(()=>{})
+ }else sync()
+}
+function acceptAudio(data){
+ if(!user)return
+ const prefs=onlyAudio(data)
+ if(!playing&&!preparing&&queue.length&&listenTools.superseded(prefs))stop()
+ if(queue.length)return
+ // Refresh controls without re-rendering a worksheet that may have a draft.
+ let changed=false
+ for(const [name,values] of [['speed',rates],['gap',gaps],['mode',[0,1,2,3]]]){
+  if(!values.includes(data[name])||data[name]===state[name])continue
+  for(const b of states)b[name]=data[name]
+  changed=true;shadow[name]=data[name]
+  if(name!=='gap')for(const el of $$('.tools [data-select="'+name+'"]'))el.closest('label').outerHTML=name==='speed'?speed():mode()
+ }
+ listenTools.receive(prefs)
+ if(changed&&panel.open&&['playSetup','generalSetup'].includes(panel.className))settings(panel.className==='playSetup')
+}
+function applyAfterStop(){
+ if(!user||queue.length)return
+ const r=outstanding||read(user.id)
+ acceptAudio({...r.data,...r.pending})
+}
+
 // A workbook link describes the requested view, not an edit to lesson progress.
 // Apply it to the restored state only. Never send a fresh device's default lesson
 // to the server before reading the saved position.
@@ -113,6 +175,7 @@ function capture(){
  // Write only actual edits. An idle or stale tab must never overwrite another device.
  const r=outstanding||read(user.id)
  Object.assign(r.pending,patch)
+ for(const k of ['speed','gap','mode'])if(k in patch)audioPatch(r,k,patch[k])
  shadow=next
  cache(user.id,r)
  status='待同步';paint();schedule(450)
@@ -126,19 +189,30 @@ async function exchange(me){
  if(user!==me)return
  const {data:{session},error}=await auth.getSession()
  if(error||session?.user.id!==me.id)throw Error('session')
- const sent={...(outstanding||read(me.id)).pending}
- const res=await timed(cfg.url+'/rest/v1/rpc/hiyori_sync',{method:'POST',
+ if(user!==me)return
+ const r=outstanding||read(me.id)
+ const sent={...r.pending}
+ const audioUpdate=hasNewAudio(r)
+ const compact=syncedOnce&&audioUpdate&&Object.keys(sent).every(k=>audioKeys.has(k))
+ if(audioUpdate)lastAudioWrite=Date.now()
+ const res=await timed(cfg.url+'/rest/v1/rpc/hiyori_sync_v2',{method:'POST',
   headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+session.access_token},
-  body:JSON.stringify({owner_id:me.id,changes:sent})})
+  body:JSON.stringify({owner_id:me.id,changes:sent,compact})})
  if(!res.ok)throw Error(res.status===401?'session':'offline')
  const data=await res.json()
  if(user!==me)return
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('sync')
  const latest=outstanding||read(me.id)
- for(const k of Object.keys(sent))if(latest.pending[k]===sent[k])delete latest.pending[k]
- const cloud=unpack(data)
- latest.data=pack(cloud.books,cloud.v)
+ for(const k of Object.keys(sent)){
+  if(audioFields.includes(k)&&sent[k+'At']!==latest.pending[k+'At'])continue
+  if(latest.pending[k]===sent[k])delete latest.pending[k]
+ }
+ const dataNow=compact?{...latest.data,...onlyAudio(data)}:data
+ const cloud=unpack(dataNow)
+ latest.data={...onlyAudio(dataNow),...pack(cloud.books,cloud.v)}
+ syncedOnce=true
  cache(me.id,latest)
+ acceptAudio({...latest.data,...latest.pending})
  const result=withEntry(unpack({...latest.data,...latest.pending}))
  const different=hasKeys(delta(shadow,pack(result.books,result.v)))
  // Do not interrupt an active exercise or audio playback with a remote lesson jump.
@@ -149,13 +223,14 @@ async function exchange(me){
   needsRefresh=true
  }else{display(result);needsRefresh=false}
  status=hasKeys(latest.pending)?'待同步':needsRefresh?'有新进度，点立即同步查看':'已同步'
- if(hasKeys(latest.pending))schedule(100)
+ if(hasKeys(latest.pending))schedule(Object.keys(latest.pending).every(k=>audioKeys.has(k))&&playing?Math.max(100,8000-(Date.now()-lastAudioWrite)):100)
 }
 let active=null
 function sync(){
  const me=user
  if(!me)return Promise.resolve()
  if(active)return active
+ clearTimeout(syncTimer);syncDue=0
  writing=true;status='正在同步…';paint()
  const job=()=>exchange(me)
  active=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('hiyori-sync-'+me.id,job):job())
@@ -167,15 +242,22 @@ function sync(){
  return active
 }
 function changeUser(session,initial=false){
+ authSession=session
  const next=session?.user
  if((next?.id||null)===(user?.id||null))return
- closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);active=null;outstanding=null;writing=false;needsRefresh=false
+ closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);syncDue=0;syncedOnce=false;lastAudioWrite=0;active=null;outstanding=null;writing=false;needsRefresh=false
  entryView=!!next&&initial&&typeof entryBook!=='undefined'&&typeof entrySource!=='undefined'
  user=next?{id:next.id,name:next.email||'学习者'}:null
  if(!user){status='';display(guest(),true);return}
  const local=read(user.id)
+ for(const [k,value] of Object.entries(listenTools.legacy()))audioPatch(local,k,value,true)
+ // Upgrade any unsent preference edits from the previous site version.
+ for(const k of ['speed','gap','mode'])if(k in local.pending&&!local.pending[k+'At'])audioPatch(local,k,local.pending[k],true)
+ cache(user.id,local)
  status='正在同步…'
- display(withEntry(unpack({...local.data,...local.pending})),true)
+ const cached={...local.data,...local.pending}
+ display(withEntry(unpack(cached)),true)
+ acceptAudio(cached)
  schedule(0)
 }
 function note(s){
@@ -199,7 +281,7 @@ function myPage(){
  const hasGuest=stats.some(Boolean)||g.v||g.books.some(b=>b.id||b.tab||hasKeys(b.work))
  modal('我的账号',`<div class="who"><span>${icon('person',24)}</span><div><b id="whoName"></b><div role="status" id="syncStatus"></div></div>
  <button class="outline" data-account="sync" id="syncNow">立即同步</button></div>
- <div id="myTotals"></div><p>四册进度、练习作答、当前课次和学习设置自动同步。共用设备请在学完后退出账号。</p>
+ <div id="myTotals"></div><p>四册进度、练习作答、续播位置和播放设置自动同步。离线下载仅保存在本机。共用设备请在学完后退出账号。</p>
  ${hasGuest?`<div class="mergeBox"><b>本机游客记录</b><p>收藏 ${stats[0]} 词 · 掌握 ${stats[1]} 词 · 学完 ${stats[3]} 课</p>
  <button data-account="merge" class="outline">合并游客进度</button></div>`:''}
  <div id="accountNote" role="alert"></div>
@@ -286,13 +368,14 @@ document.addEventListener('click',async e=>{
   // The user explicitly chose to discard any unsent changes on a shared device.
   const session=loadJSON(loginKey)
   if(session&&session.user?.id!==me.id)return location.reload()
-  localStorage.removeItem(uidKey(me.id))
+  clearLocal(me.id)
   localStorage.removeItem(loginKey)
   changeUser(null)
   location.reload()
   return
  }
  case 'logout':{
+  stop()
   if(active)await active
   if(me!==user)return
   if(hasKeys((outstanding||read(me.id)).pending)){
@@ -305,13 +388,17 @@ document.addEventListener('click',async e=>{
    const {error}=await auth.signOut({scope:'local'})
    if(error)throw error
    if(user===me)changeUser(null)
-   localStorage.removeItem(uidKey(me.id))
+   clearLocal(me.id)
    toast('已退出，当前为游客模式')
   }catch{if(me===user)offlineLogout()}
   finally{busy=false}
  }
  }
 })
+function clearLocal(id){
+ localStorage.removeItem(uidKey(id))
+ for(const k of ['last','copies'])localStorage.removeItem('hiyori.audio.'+k+'.'+id)
+}
 function offlineLogout(){
  modal('无法连接云端',`<p>建议联网后再退出。如需立即离开共用设备，可先导出进度，再清除本机登录信息。未同步的更改将丢失，云端记录会保留，服务器上的会话不会立即撤销。</p>
  <div class="inline">${btn('backup','导出进度','outline')}<button class="outline" data-account="back">返回</button></div>
@@ -320,7 +407,7 @@ function offlineLogout(){
 window.addEventListener('storage',e=>{
  if(user&&e.key===loginKey&&!e.newValue)changeUser(null)
 })
-account={id:()=>user?.id,signedIn:()=>!!user,save:capture,paint,open}
+account={id:()=>user?.id,signedIn:()=>!!user,save:capture,paint,open,audioEdit,flushAudio,applyAfterStop}
 paint()
 if(!cfg||!window.HiyoriAuth)return
 auth=new HiyoriAuth.AuthClient({
@@ -331,6 +418,7 @@ auth.onAuthStateChange((event,session)=>{
  if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))changeUser(session,event==='INITIAL_SESSION')
 })
 window.addEventListener('online',()=>sync())
+window.addEventListener('focus',()=>{if(user&&!document.hidden&&!playing)sync()})
 document.addEventListener('visibilitychange',()=>{
  if(!user)return
  if(!document.hidden||hasKeys((outstanding||read(user.id)).pending))sync()

@@ -1,6 +1,6 @@
 'use strict'
 const downloads=(()=>{
- const prefix='hiyori-lesson-19-',shell='hiyori-base-19',meta='/__hiyori_cache_record'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-20',previous='hiyori-base-19',meta='/__hiyori_cache_record'
  const size=n=>(n/1000000).toFixed(1)+' MB'
  const label=n=>titles[Math.floor(n/100)-1]+' · 第 '+pad(n%100)+' 课'
  const supported=()=>window.isSecureContext&&'caches' in window&&'serviceWorker' in navigator
@@ -73,15 +73,20 @@ const downloads=(()=>{
   }))
   if(error)throw error
  }
+ let updating=null
  async function core(signal){
+  if(updating)await updating
+  return refreshCore(signal)
+ }
+ async function refreshCore(signal){
   if((await info())?.complete)return
   const c=await caches.open(shell)
   const home=await get('index.html',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=listen19'))throw Error('version')
+  if(!scripts.includes('app.js?v=sync20'))throw Error('version')
   const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=listen19',
-    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=stable18']
+    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=sync20']
   let bytes=home.size
   await c.put('index.html',new Response(home))
   await pool(paths,async path=>{
@@ -89,6 +94,7 @@ const downloads=(()=>{
    await c.put(path,new Response(blob));bytes+=blob.size
   })
   await write(c,{bytes,complete:true})
+  await caches.delete(previous)
  }
  async function save(n){
   if(active)return
@@ -151,9 +157,18 @@ const downloads=(()=>{
   if(op==='remove'){b.dataset.cache='delete:'+n;b.textContent='确认删除';return}
   if(op==='delete'&&!active){
    await caches.delete(prefix+n)
-   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await caches.delete(shell)
+   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await Promise.all([caches.delete(shell),caches.delete(previous)])
    refresh('已移除本课离线文件，学习记录已保留。')
   }
  })
+ // Keep downloaded lessons. Replace only their shared shell after a successful update.
+ async function upgrade(){
+  if(!supported()||!navigator.onLine||active||updating||!await caches.has(previous))return
+  updating=refreshCore(new AbortController().signal).finally(()=>{updating=null})
+  await updating
+ }
+ const update=()=>upgrade().catch(()=>{})
+ window.addEventListener('online',update)
+ window.addEventListener('load',update,{once:true})
  return {show}
 })()

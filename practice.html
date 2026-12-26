@@ -7814,9 +7814,10 @@ window.hiyoriTimings={"884a96b941a5c9e0":[0,2647,6164,9642,12789,16132,19541,221
 </script>
 <script>
 'use strict'
-// Listening position and device preferences are separate from cloud answer records.
+// Guest bookmarks remain local. Signed-in playback edits use the account queue.
 const listenTools=(()=>{
  let deadline=0,endLesson=false,timer=0,owner='',copies=1,last='',trackOwner='',loadingEntry=0
+ let acceptedAt=0,marked=false
  const identity=()=>account?.id()||'guest'
  const key=kind=>'hiyori.audio.'+kind+'.'+identity()
  const store=(kind,value)=>{
@@ -7824,11 +7825,72 @@ const listenTools=(()=>{
  }
  function user(){
   if(owner===identity())return
-  owner=identity();last='';trackOwner='';loadingEntry++
+  owner=identity();last='';trackOwner='';loadingEntry++;acceptedAt=0;marked=false
   copies=Number(loadJSON(key('copies')))
   if(!Number.isInteger(copies)||copies<1||copies>5)copies=1
   cancelTimer()
  }
+ function validPoint(r){
+  const int=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
+  if(!r||!int(r.v,3)||!int(r.l,15)||!books[r.v]?.[r.l]||![0,1,2,5].includes(r.tab)||
+    !int(r.idx,3000)||!int(r.round,4)||typeof r.series!=='boolean'||typeof r.file!=='string'||
+    !/^(?:drills\/)?[\w-]{1,95}$/.test(r.file)||!int(r.ms??0,3600000)||
+    !int(r.wordScope,2)||!int(r.filter,4)||!int(r.passage,2))return false
+  if(r.example&&(r.tab!==0||typeof r.example!=='string'||!/^\d{3}-\d{1,3}$/.test(r.example)))return false
+  return r.tab!==5||(['w','t'].includes(r.src)&&int(r.group,99)&&int(r.set,99)&&int(r.pos,999))
+ }
+ function parsePoint(text){
+  if(typeof text!=='string'||text.length>1600||!text)return null
+  try{const obj=JSON.parse(text);return validPoint(obj)?obj:null}catch{return null}
+ }
+ function legacy(){
+  const existing=saved(),n=loadJSON(key('copies')),old={}
+  if(existing)old.audioLast=JSON.stringify(existing)
+  if(Number.isInteger(n)&&n>=1&&n<=5)old.audioCopies=n
+  return old
+ }
+ function superseded(d){
+  return d.audioLastAt>acceptedAt&&typeof d.audioLast==='string'&&d.audioLast!==last
+ }
+ function receive(d){
+  user()
+  if(!account?.signedIn()||queue.length)return
+  let changed=false
+  if(Number.isInteger(d.audioCopies)&&d.audioCopies>=1&&d.audioCopies<=5&&copies!==d.audioCopies){
+   copies=d.audioCopies;store('copies',copies);changed=true
+  }
+  if(Number.isSafeInteger(d.audioTimer)){
+   const value=d.audioTimer
+   const end=value===-1
+   const time=value>Date.now()&&value<=Date.now()+7200000?value:0
+   if(end!==endLesson||deadline!==time){
+    cancelTimer()
+    endLesson=end;deadline=time
+    if(time)timer=setInterval(tick,1000)
+    changed=true
+   }
+  }
+  if(Number.isSafeInteger(d.audioLastAt)&&d.audioLastAt>=acceptedAt&&typeof d.audioLast==='string'){
+   const r=parsePoint(d.audioLast)
+   if(r||d.audioLast===''){
+    acceptedAt=d.audioLastAt
+    last=d.audioLast
+    store('last',r)
+    card()
+   }
+  }
+  if(changed&&panel.open&&['playSetup','generalSetup'].includes(panel.className))settings(panel.className==='playSetup')
+ }
+ function discard(){
+  last='';marked=false;store('last',null)
+  account?.audioEdit('audioLast','',true)
+ }
+ function checkpoint(leaving=false){
+  if(trackOwner!==identity()||!queue.length||overlaySound)return
+  if(playing&&!preparing){syncTrack();remember(true)}
+  account?.flushAudio(leaving)
+ }
+
  function cancelTimer(){
   deadline=0;endLesson=false;clearInterval(timer);timer=0
  }
@@ -7862,7 +7924,7 @@ const listenTools=(()=>{
  }
  function change(a,i){
   if(a==='copies'){
-   copies=i+1;store('copies',copies);return
+   copies=i+1;store('copies',copies);account?.audioEdit('audioCopies',copies,true);return
   }
   if(a!=='sleep'||i===5)return
   cancelTimer()
@@ -7876,9 +7938,10 @@ const listenTools=(()=>{
    deadline=Date.now()+[0,15,30,60][i]*60000
    timer=setInterval(tick,1000)
   }
+  account?.audioEdit('audioTimer',endLesson?-1:deadline,true)
  }
- function remember(){
-  if(!queue.length||trackOwner!==identity()||overlaySound||at<0||!queue[at])return
+ function remember(exact=false){
+  if(!queue.length||trackOwner!==identity()||overlaySound||preparing||at<0||!queue[at])return
   const entry=queue[at],info=entry[2]
   if(info===true||(!info?.example&&!info?.drill&&(state.tab>2||entry.length!==2)))return
   const data={v:volume,l:state.id,tab:state.tab,idx:at,passage,wordScope,filter,file:entry[1],series,round}
@@ -7892,13 +7955,22 @@ const listenTools=(()=>{
    if(!g||!g[1].some(t=>t[1]===entry[1]))return
    Object.assign(data,{src:c.src,group:info.group,set:c.i,pos:c.pos})
   }
+  // Short words start cleanly. Long phrases resume within the same repetition.
+  const duration=segmentLength(),position=withinClip()
+  const unit=exact?50:1000
+  if(duration>2&&Number.isFinite(duration)&&Number.isFinite(position)&&position>=.2){
+   data.ms=Math.floor(Math.min(position,duration-.3)*1000/unit)*unit
+  }
+  if(!validPoint(data))return
   const json=JSON.stringify(data)
-  if(last!==json){last=json;store('last',data)}
+  if(last!==json){
+   marked=true;last=json;store('last',data)
+   account?.audioEdit('audioLast',json)
+  }
  }
  function saved(){
   const r=loadJSON(key('last'))
-  if(!r||![0,1,2,5].includes(r.tab)||!Number.isInteger(r.l)||!Number.isInteger(r.v)||!books[r.v]?.[r.l]||!Number.isInteger(r.idx)||r.idx<0||!Number.isInteger(r.round))return
-  return r
+  return validPoint(r)?r:null
  }
  function card(){
   user()
@@ -7910,21 +7982,25 @@ const listenTools=(()=>{
   const name=r.example?'例句':r.tab===5?(r.src==='t'?'教材练习':'配套练习册'):tabs[r.tab]
   const unit=r.tab===0&&!r.example?'词':'句'
   const sub=r.tab===5?'第 '+(r.pos+1)+' 题':(r.tab===0&&!r.example?['','课内','补充'][r.wordScope]||'':'')+'第 '+(r.idx+1)+' '+unit
-  el.innerHTML=btn('continueAudio',icon('play',14)+'继续听 <span>'+titles[r.v]+' · 第 '+pad(r.l+1)+' 课 · '+name+' · '+sub+'</span>','continuePlay')+ib('forgetAudio','close','清除本机续播位置','',16)
+  const detail=(r.round?' · 第 '+(r.round+1)+' 遍':'')+(r.ms>=1000?' · '+Math.floor(r.ms/60000)+':'+pad(Math.floor(r.ms/1000)%60):'')
+  el.innerHTML=btn('continueAudio',icon('play',14)+'继续听 <span>'+titles[r.v]+' · 第 '+pad(r.l+1)+' 课 · '+name+' · '+sub+detail+'</span>','continuePlay')+ib('forgetAudio','close',account?.signedIn()?'清除账号续播位置':'清除本机续播位置','',16)
  }
  function begin(){
-  user();loadingEntry++;trackOwner=owner
+  user();loadingEntry++;trackOwner=owner;last='';marked=false
   $('#continueHere').hidden=true
  }
  function finish(natural){
-  if(natural&&trackOwner===identity()&&queue.length&&!overlaySound){
-   if(saved()?.file===queue[at]?.[1]||last&&series)store('last',null)
-   last=''
-   if(endLesson)cancelTimer()
+  const same=!!queue.length&&trackOwner===identity()
+  if(same&&!overlaySound){
+   if(natural){
+    if(marked)discard()
+    if(endLesson){cancelTimer();account?.audioEdit('audioTimer',0,true)}
+   }else checkpoint()
   }
-  trackOwner=''
+  trackOwner='';marked=false
+  return same
  }
- function forget(){last='';store('last',null);card()}
+ function forget(){discard();card()}
  function restore(){
   const r=saved()
   if(!r)return
@@ -7932,11 +8008,11 @@ const listenTools=(()=>{
   if(r.tab===5&&!['w','t'].includes(r.src))return forget()
   switchBook(v,l,r.tab)
   let items=[]
-  const fail=()=>{forget();toast('原播放范围已变化，请重新选择内容')}
+  const fail=()=>{toast('原播放范围已变化，请重新选择内容')}
   function play(q){
    let i=q[r.idx]?.[1]===r.file?r.idx:q.findIndex(x=>x[1]===r.file)
    if(i<0)return fail()
-   start(q,i,!!r.series,false,Math.max(0,Math.min(copies-1,r.round)))
+   start(q,i,!!r.series,false,Math.max(0,Math.min(copies-1,r.round)),(r.ms||0)/1000)
   }
   if(r.tab===5){
    if(![r.set,r.pos,r.group].every(x=>Number.isInteger(x)&&x>=0))return fail()
@@ -7979,12 +8055,13 @@ const listenTools=(()=>{
  function init(){
   audio.addEventListener('playing',()=>{if(!tick())remember()})
   audio.addEventListener('timeupdate',()=>{if(playing&&!preparing&&!tick())remember()})
-  document.addEventListener('visibilitychange',()=>{tick();remember()})
-  window.addEventListener('pagehide',remember)
+  audio.addEventListener('seeked',()=>{if(!preparing&&!audio.ended&&playing)remember(true)})
+  document.addEventListener('visibilitychange',()=>{if(!tick()&&document.hidden)checkpoint()})
+  window.addEventListener('pagehide',()=>checkpoint(true))
   window.addEventListener('pageshow',()=>{tick();card()})
   card()
  }
- return {modeNow,count,options,clock,tick,change,remember,card,begin,finish,forget,restore,init,
+ return {legacy,receive,superseded,checkpoint,modeNow,count,options,clock,tick,change,remember,card,begin,finish,forget,restore,init,
   get endLesson(){return endLesson}}
 })()
 
@@ -8028,7 +8105,7 @@ async function makePracticeTrack(seq,count,gap,speed,signal){
 <script>
 'use strict'
 const downloads=(()=>{
- const prefix='hiyori-lesson-19-',shell='hiyori-base-19',meta='/__hiyori_cache_record'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-20',previous='hiyori-base-19',meta='/__hiyori_cache_record'
  const size=n=>(n/1000000).toFixed(1)+' MB'
  const label=n=>titles[Math.floor(n/100)-1]+' · 第 '+pad(n%100)+' 课'
  const supported=()=>window.isSecureContext&&'caches' in window&&'serviceWorker' in navigator
@@ -8101,15 +8178,20 @@ const downloads=(()=>{
   }))
   if(error)throw error
  }
+ let updating=null
  async function core(signal){
+  if(updating)await updating
+  return refreshCore(signal)
+ }
+ async function refreshCore(signal){
   if((await info())?.complete)return
   const c=await caches.open(shell)
   const home=await get('index.html',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=listen19'))throw Error('version')
+  if(!scripts.includes('app.js?v=sync20'))throw Error('version')
   const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=listen19',
-    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=stable18']
+    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=sync20']
   let bytes=home.size
   await c.put('index.html',new Response(home))
   await pool(paths,async path=>{
@@ -8117,6 +8199,7 @@ const downloads=(()=>{
    await c.put(path,new Response(blob));bytes+=blob.size
   })
   await write(c,{bytes,complete:true})
+  await caches.delete(previous)
  }
  async function save(n){
   if(active)return
@@ -8179,10 +8262,19 @@ const downloads=(()=>{
   if(op==='remove'){b.dataset.cache='delete:'+n;b.textContent='确认删除';return}
   if(op==='delete'&&!active){
    await caches.delete(prefix+n)
-   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await caches.delete(shell)
+   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await Promise.all([caches.delete(shell),caches.delete(previous)])
    refresh('已移除本课离线文件，学习记录已保留。')
   }
  })
+ // Keep downloaded lessons. Replace only their shared shell after a successful update.
+ async function upgrade(){
+  if(!supported()||!navigator.onLine||active||updating||!await caches.has(previous))return
+  updating=refreshCore(new AbortController().signal).finally(()=>{updating=null})
+  await updating
+ }
+ const update=()=>upgrade().catch(()=>{})
+ window.addEventListener('online',update)
+ window.addEventListener('load',update,{once:true})
  return {show}
 })()
 
@@ -8877,7 +8969,7 @@ function clearKana(){
  panel.querySelectorAll('.reading').forEach(el=>el.classList.remove('reading'))
 }
 function stop(natural=false){
- listenTools.finish(natural===true)
+ const sessionEnded=listenTools.finish(natural===true)
  releasePractice()
  round=0
  clearKana()
@@ -8885,7 +8977,9 @@ function stop(natural=false){
  sequence=null;combinedFailed=false;pending=null
  audio.onended=audio.onerror=null;audio.loop=false;audio.pause()
  playing=false;queue=[];overlaySound=false
- listening.release();$('#player').hidden=true;highlight();listenTools.card()
+ listening.release();$('#player').hidden=true;highlight()
+ if(sessionEnded)account?.applyAfterStop()
+ listenTools.card()
 }
 function updateSeek(){
  if(preparing)return
@@ -8923,9 +9017,9 @@ function updatePlayer(){
   updateSeek()
  }
 }
-function start(q,i=0,multi=false,silent=false,turn=0){
+function start(q,i=0,multi=false,silent=false,turn=0,offset=0){
  if(!q.length)return toast('当前没有可播放的内容')
- stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow()
+ stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
 // Match the exact current queue, never an entire exercise with undisclosed answers.
@@ -9006,7 +9100,9 @@ function seekWhenReady(){
  if(pending!==null&&audio.readyState&&!preparing){
   const target=pending
   pending=null
-  audio.currentTime=target
+  const duration=segmentLength()
+  const seek=Number.isFinite(duration)&&target-segmentStart()>=duration?segmentStart():target
+  audio.currentTime=seek
  }
 }
 function moveTrack(direction){
@@ -9115,7 +9211,7 @@ audio.addEventListener('playing',()=>{
 })
 audio.addEventListener('pause',()=>{
  if(!queue.length||preparing||!audio.paused||audio.ended||audio.error||waitId)return
- if(playing){playing=false;updatePlayer()}
+ if(playing){listenTools.checkpoint();playing=false;updatePlayer()}
  listening.status(audio)
 })
 function resume(id){
@@ -9130,7 +9226,7 @@ function resume(id){
 function pause(){
  if(!queue.length)return
  if(preparing){playing=!playing;updatePlayer();return}
- if(playing){clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
+ if(playing){listenTools.checkpoint();clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
  else if(audio.ended||waitId){playNow();return}
  else{playing=true;resume(generation)}
  updatePlayer()
@@ -9267,7 +9363,8 @@ function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
  if(x.closest('.worksheet'))return
- if(x.id==='lineSeek'||x.closest('.accountPanel'))return
+ if(x.id==='lineSeek'){listenTools.remember(true);account?.flushAudio();return}
+ if(x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='volume')return switchBook(i)
@@ -10139,7 +10236,7 @@ async function loadScript(src){
  return false
 }
 async function accountScripts(){
- const script=name=>loadScript(name+'.js?v='+(name==='account'?'stable18':'plus9'))
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'sync20':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')

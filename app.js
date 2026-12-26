@@ -321,7 +321,7 @@ function clearKana(){
  panel.querySelectorAll('.reading').forEach(el=>el.classList.remove('reading'))
 }
 function stop(natural=false){
- listenTools.finish(natural===true)
+ const sessionEnded=listenTools.finish(natural===true)
  releasePractice()
  round=0
  clearKana()
@@ -329,7 +329,9 @@ function stop(natural=false){
  sequence=null;combinedFailed=false;pending=null
  audio.onended=audio.onerror=null;audio.loop=false;audio.pause()
  playing=false;queue=[];overlaySound=false
- listening.release();$('#player').hidden=true;highlight();listenTools.card()
+ listening.release();$('#player').hidden=true;highlight()
+ if(sessionEnded)account?.applyAfterStop()
+ listenTools.card()
 }
 function updateSeek(){
  if(preparing)return
@@ -367,9 +369,9 @@ function updatePlayer(){
   updateSeek()
  }
 }
-function start(q,i=0,multi=false,silent=false,turn=0){
+function start(q,i=0,multi=false,silent=false,turn=0,offset=0){
  if(!q.length)return toast('当前没有可播放的内容')
- stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow()
+ stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
 // Match the exact current queue, never an entire exercise with undisclosed answers.
@@ -450,7 +452,9 @@ function seekWhenReady(){
  if(pending!==null&&audio.readyState&&!preparing){
   const target=pending
   pending=null
-  audio.currentTime=target
+  const duration=segmentLength()
+  const seek=Number.isFinite(duration)&&target-segmentStart()>=duration?segmentStart():target
+  audio.currentTime=seek
  }
 }
 function moveTrack(direction){
@@ -559,7 +563,7 @@ audio.addEventListener('playing',()=>{
 })
 audio.addEventListener('pause',()=>{
  if(!queue.length||preparing||!audio.paused||audio.ended||audio.error||waitId)return
- if(playing){playing=false;updatePlayer()}
+ if(playing){listenTools.checkpoint();playing=false;updatePlayer()}
  listening.status(audio)
 })
 function resume(id){
@@ -574,7 +578,7 @@ function resume(id){
 function pause(){
  if(!queue.length)return
  if(preparing){playing=!playing;updatePlayer();return}
- if(playing){clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
+ if(playing){listenTools.checkpoint();clearTimeout(waitId);audio.pause();playing=false;listening.status(audio)}
  else if(audio.ended||waitId){playNow();return}
  else{playing=true;resume(generation)}
  updatePlayer()
@@ -711,7 +715,8 @@ function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
  if(x.closest('.worksheet'))return
- if(x.id==='lineSeek'||x.closest('.accountPanel'))return
+ if(x.id==='lineSeek'){listenTools.remember(true);account?.flushAudio();return}
+ if(x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='volume')return switchBook(i)
