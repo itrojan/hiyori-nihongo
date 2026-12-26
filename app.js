@@ -37,10 +37,10 @@ function loadJSON(k){
  try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 }
 function newState(){
- return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],work:{},speed:1,gap:.65,mode:0,large:false,hide:false,hideKana:false}
+ return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],work:{},speed:1,gap:.65,mode:0,continuous:false,large:false,hide:false,hideKana:false}
 }
 const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
-const prefKeys=['speed','gap','mode','large','hide','hideKana']
+const prefKeys=['speed','gap','mode','continuous','large','hide','hideKana']
 let volume=validVolume(loadJSON('hiyori.current'))
 const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,extra:i>=c.coreCount,key:l+'-'+i}))))
 let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
@@ -85,7 +85,7 @@ const has=(a,k)=>state[a].includes(k)
 function flip(a,k){if(has(a,k))state[a]=state[a].filter(x=>x!==k);else state[a].push(k);save()}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('on'),2100)}
 function renderHeader(){
- document.title='日和日语 · 新编日语教程 '+titles[volume]+' · '+C().zh
+ document.title='日语学习 · 新编日语教程 '+titles[volume]+' · '+C().zh
  document.body.dataset.volume=volume
  $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')+choices('volume',titles,volume,'bookChoice','','切换教材')
  $('#menu').innerHTML=icon('menu',23)
@@ -183,10 +183,13 @@ function wordPitch(i){
  const info=meta.inferredAccent?'本词声调为补充标注。':w[2]==='-'?'':w[2].length>1?'列表默认播放第一种声调。':readings.length>1?'列表默认播放第一种读音。':''
  modal('声调与发音',`<h2 lang="ja">${w[0]}</h2>${rows}<p>${info}${w[2]==='-'?'本条未标注单一调型。':'横线表示每拍的相对高低，竖线标出降调位置。'}音频为合成示范，实际读法会随语境变化。</p>${btn('wordPage:'+w[6],icon('words',16)+'查看教材原页','sourceLink')}`,'pitchPanel')
 }
-function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
+function rows(l=state.id){return all.filter(o=>o.l===l&&inGroup(course[l],o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
+function continuousToggle(){
+ return `<button type="button" data-do="continuous" class="streamSwitch" role="switch" aria-checked="${state.continuous}" aria-label="跨课连播">跨课连播<i aria-hidden="true"></i></button>`
+}
 function tools(){
- return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
+ return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()+(state.tab<2?continuousToggle():'')}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
 }
 function words(){
  let list=rows()
@@ -197,8 +200,8 @@ function words(){
  return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span>${accentButton(w,i)}<div class="definition">${wordTypes(w)}<div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div></div><div class="actions">${study.entry(i)+star(key)+know(key)}</div></div>${study.expansion(i)}`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
-function sections(){
- return C().text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
+function sections(l=state.id){
+ return course[l].text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
 }
 function readingPage(){return volume>=2?(passage===2?C().dialogPage:C().pages[0]):C().pages[0]+1}
 function texts(){
@@ -249,7 +252,7 @@ const listening=(()=>{
   safely(()=>{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'})
   if(!system)return
   safely(()=>system.metadata=new MediaMetadata({
-   title:label,artist:'日和日语',album:titles[volume]+' · 第 '+pad(state.id+1)+' 课'
+   title:label,artist:'日语学习',album:titles[volume]+' · 第 '+pad(state.id+1)+' 课'
   }))
   for(const action of handlers)safely(()=>system.setActionHandler(action,null))
   handlers=[]
@@ -290,7 +293,7 @@ const listening=(()=>{
    pause:()=>{if(playing)pause()},
    stop
   }
-  if(queue.length>1){
+  if(queue.length>1||crossPlayer.enabled()){
    actions.nexttrack=()=>moveTrack(1)
    actions.previoustrack=()=>moveTrack(-1)
   }
@@ -305,8 +308,8 @@ audio.setAttribute('playsinline','')
 document.body.append(audio)
 
 let queue=[],at=0,playing=false,series=false,waitId=0,generation=0,overlaySound=false
-function tracks(){
- return state.tab===0?rows().map(({w})=>[w[0],w[5]]):state.tab===1?sections().map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
+function tracks(l=state.id){
+ return state.tab===0?rows(l).map(({w})=>[w[0],w[5]]):state.tab===1?sections(l).map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
 }
 function highlight(){
  study.paint()
@@ -324,7 +327,7 @@ function clearKana(){
 }
 function stop(natural=false){
  const sessionEnded=listenTools.finish(natural===true)
- releasePractice()
+ crossPlayer.cancel();releasePractice()
  round=0
  clearKana()
  generation++;clearWait()
@@ -365,15 +368,15 @@ function updatePlayer(){
  const drill=queue[at][2]?.drill
  $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
  if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
 }
-function start(q,i=0,multi=false,silent=false,turn=0,offset=0){
+function start(q,i=0,multi=false,silent=false,turn=0,offset=0,origin=state.id){
  if(!q.length)return toast('当前没有可播放的内容')
- stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow(offset)
+ stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;crossPlayer.begin(origin);listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
 // Match the exact current queue, never an entire exercise with undisclosed answers.
@@ -388,6 +391,7 @@ function releasePractice(){
  prepared=null
 }
 function sequenceForQueue(){
+ if(!combinedFailed&&!crossPlayer.direct&&crossPlayer.enabled())return crossPlayer.source()
  if(combinedFailed||overlaySound||queue[at]?.[2]?.repeat||queue.length<2||playbackMode()>1||(!series&&playbackMode()!==1))return null
  const file=window.hiyoriListeningFiles?.[queue.map(x=>x[1]).join(' ')]
  const ms=file&&window.hiyoriTimings?.[file]
@@ -400,22 +404,24 @@ function sequenceForQueue(){
 }
 function segmentStart(){
  if(!sequence)return 0
- return sequence.points[at]+(sequence.strides?.[at]||0)*round
+ const j=sequence.order?sequence.order.indexOf(at):at
+ return sequence.points[j]+(sequence.strides?.[j]||0)*round
 }
 function segmentLength(){
  if(!sequence)return audio.duration
- if(sequence.lengths)return sequence.lengths[at]
+ if(sequence.lengths)return sequence.lengths[sequence.order?sequence.order.indexOf(at):at]
  return sequence.points[at+1]-sequence.points[at]-(at+1<queue.length?recordedGap:0)
 }
 function withinClip(){
- if(preparing)return 0
+ if(preparing)return preparing.offset
  return Math.max(0,Math.min(segmentLength()||0,(pending??audio.currentTime)-segmentStart()))
 }
 function nativeLoop(){
  if(listenTools.endLesson)return false
- if(sequence)return playbackMode()===1
+ if(sequence?.cross)return sequence.loop
+ if(sequence)return !crossPlayer.enabled()&&playbackMode()===1
  const item=queue[at]?.[2]
- if(!queue.length||panel.open&&panel.className==='intro')return false
+ if(!queue.length||crossPlayer.enabled()||panel.open&&panel.className==='intro')return false
  const repeat=item?.example&&(!series||item.repeat)?item.repeat:!overlaySound&&(playbackMode()===2||playbackMode()!==0&&queue.length===1)
  return !!repeat&&(state.gap===0||document.hidden)
 }
@@ -442,12 +448,15 @@ function syncTrack(){
  // A seek to a cue boundary may round down by a fraction of a sample.
  // Use one sample of tolerance when identifying both the word and its pass.
  const t=audio.currentTime+1/22050
- let i=at
+ const changed=sequence.cross&&crossPlayer.follow(t)
+ let i=sequence.order?sequence.order.indexOf(at):at
  while(i+1<queue.length&&sequence.points[i+1]<=t)i++
  while(i>0&&sequence.points[i]>t)i--
  const turn=sequence.strides?Math.max(0,Math.min(sequence.count-1,Math.floor((t-sequence.points[i])/sequence.strides[i]))):0
- if(at!==i||round!==turn){
+ if(sequence.order)i=sequence.order[i]
+ if(changed||at!==i||round!==turn){
   at=i;round=turn
+  if(changed)listening.regular()
   listenTools.remember()
   if(!document.hidden){displayTrack();listening.caption()}
  }
@@ -464,6 +473,7 @@ function seekWhenReady(){
 function moveTrack(direction){
  if(!queue.length)return
  syncTrack()
+ if(crossPlayer.enabled())return crossPlayer.step(direction)
  if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
  round=0
  at=(at+direction+queue.length)%queue.length
@@ -481,37 +491,45 @@ function applyMode(clearRepeat=true){
 }
 function fallback(id){
  if(id!==generation||!sequence)return false
- combinedFailed=true
+ combinedFailed=true;crossPlayer.cancel()
  playNow(withinClip(),playing)
  return true
 }
-function playNow(offset=0,shouldPlay=true){
+function playNow(offset=0,shouldPlay=true,edge=0){
  if(listenTools.tick())return
  clearWait()
  const id=++generation
  const prev=sequence
  preparing?.abort();preparing=null
  sequence=sequenceForQueue()
- const same=sequence&&sequence.signature===prev?.signature&&!audio.error
+ if(!sequence?.cross)crossPlayer.cancel()
+ if(prepared&&prepared.signature!==sequence?.signature)releasePractice()
+ const same=sequence&&sequence.signature===prev?.signature&&sequence.url===prev?.url&&!audio.error
  pending=null
  audio.onended=null
  audio.onerror=null
  playing=shouldPlay
  if(sequence?.custom&&!sequence.url){
   const ctl=preparing=new AbortController()
+  ctl.offset=offset
   const source=sequence
   sequence=null
   audio.pause()
   displayTrack()
   const timeout=setTimeout(()=>ctl.abort(),18000)
-  makePracticeTrack(source,source.count,state.gap,state.speed,ctl.signal).then(track=>{
+  const task=source.cross?crossPlayer.prepare(source,ctl.signal):makePracticeTrack(source,source.count,state.gap,state.speed,ctl.signal)
+  task.then(track=>{
    if(id!==generation){URL.revokeObjectURL(track.url);return}
    releasePractice()
    prepared=track
+   if(edge&&track.cross)at=edge>0?track.order[0]:track.order.at(-1)
    playNow(offset,playing)
   }).catch(()=>{
    if(id!==generation)return
-   preparing=null;combinedFailed=true
+   preparing=null
+   // A decoder failure should still allow playback of the original lesson files.
+   if(source.cross){crossPlayer.cancel();crossPlayer.direct=true}
+   else combinedFailed=true
    playNow(offset,playing)
   }).finally(()=>clearTimeout(timeout))
   return
@@ -531,11 +549,17 @@ function playNow(offset=0,shouldPlay=true){
  audio.onended=()=>{
   if(id!==generation||listenTools.tick())return
   const item=queue[at]?.[2],mode=playbackMode()
-  if(sequence)return mode===1?moveTrack(1):stop(true)
+  if(sequence?.cross){
+   // Time updates can be coalesced while the screen is off.
+   crossPlayer.follow(Infinity)
+   return crossPlayer.advance(state.id)
+  }
+  if(sequence)return crossPlayer.enabled()?crossPlayer.advance(state.id):mode===1?moveTrack(1):stop(true)
   const repeat=item?.repeat&&!listenTools.endLesson
   const more=!repeat&&round+1<listenTools.count()
   const last=item?.example&&!series||overlaySound||(!series&&!mode)||
     (mode===0||panel.open&&panel.className==='intro')&&at===queue.length-1
+  if(!more&&!repeat&&at===queue.length-1&&crossPlayer.enabled())return crossPlayer.advance(state.id)
   if(!more&&!repeat&&last)return stop(true)
   waitId=setTimeout(()=>{
    if(id!==generation||listenTools.tick())return
@@ -655,7 +679,7 @@ function intro(id){
 function backup(){
  const a=document.createElement('a')
  const file=new Blob([JSON.stringify({version:3,course:'hiyori',books:states})],{type:'application/json'})
- a.href=URL.createObjectURL(file);a.download='日和日语-学习进度.json'
+ a.href=URL.createObjectURL(file);a.download='日语学习-学习进度.json'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 async function restore(file){
@@ -725,6 +749,7 @@ document.addEventListener('change',e=>{
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='volume')return switchBook(i)
  if(['mode','speed','gap','copies','sleep'].includes(a)){
+  syncTrack()
   if(a==='mode'){state.mode=i;if(listenTools.endLesson)listenTools.change('sleep',0)}
   if(a==='speed'){state.speed=rates[i];audio.defaultPlaybackRate=audio.playbackRate=state.speed}
   if(a==='gap')state.gap=gaps[i]
@@ -739,7 +764,7 @@ document.addEventListener('change',e=>{
   return
  }
  if(a==='pg'){page=range[0]+i;showPage();return}
- if(a==='filter'){filter=i;stop()}
+ if(a==='filter'){stop();filter=i}
  if(a==='type'||a==='scope'){
  stop();if(a==='type')listen=!!i;else practiceScope=i
  resetPractice();listenQuestion()
@@ -822,8 +847,17 @@ document.addEventListener('click',e=>{
  case 'pgNext':page=Math.min(range[1],page+1);return showPage()
  case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return
  case 'title':return start([[C().ja,C().track,true]])
- case 'all':return start(tracks(),playbackMode()===3?Math.floor(Math.random()*tracks().length):0,true)
- case 'play':return start(tracks(),i)
+ case 'all':return crossPlayer.playAll()
+ case 'play':return start(tracks(),i,state.tab===1&&state.continuous)
+ case 'continuous':
+  syncTrack()
+  state.continuous=!state.continuous
+  if(state.continuous&&state.tab===1&&queue[at]?.length===2)series=true
+  crossPlayer.begin(state.id)
+  save()
+  for(const el of $$('[data-do=continuous]'))el.setAttribute('aria-checked',String(state.continuous))
+  applyMode(false);updatePlayer()
+  return
  case 'prev':case 'next':return moveTrack(a==='prev'?-1:1)
  case 'toggle':return pause()
  case 'hide':state.hide=!state.hide;save();break

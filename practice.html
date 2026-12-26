@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fafbf8">
-<link rel="icon" href="icon.svg"><title>随课练习 · 日和日语 · 新编日语教程 · 第一至四册</title>
+<link rel="icon" href="icon.svg"><title>随课练习 · 日语学习 · 新编日语教程 · 第一至四册</title>
 <style>*{box-sizing:border-box}
 :root{--green:#206956;--strong:#185744;--text:#233831;--muted:#75837e;--border:#e4e9e4;--bg:#f7f8f5;--head:74px;--rail:252px;--mint:#e7f3ec;--jp:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif}
 body{margin:0;color:var(--text);background:var(--bg);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
@@ -698,10 +698,10 @@ body:has(#lineSeek) main{padding-bottom:165px}
 /* Reading guides in the passage and dialogue view */
 .readingBar{flex-wrap:wrap;row-gap:8px}
 .rubySwitch{margin-left:6px;padding:5px 0 5px 6px;gap:8px;white-space:nowrap;color:var(--green);font-size:13px;font-weight:600}
-.rubySwitch i{position:relative;height:19px;width:33px;border-radius:12px;background:#8b9992}
-.rubySwitch i:after{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:white;border-radius:50%}
-.rubySwitch[aria-checked=true] i{background:var(--green)}
-.rubySwitch[aria-checked=true] i:after{left:17px}
+:is(.rubySwitch,.streamSwitch) i{position:relative;height:19px;width:33px;border-radius:12px;background:#8b9992}
+:is(.rubySwitch,.streamSwitch) i:after{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:white;border-radius:50%}
+:is(.rubySwitch,.streamSwitch)[aria-checked=true] i{background:var(--green)}
+:is(.rubySwitch,.streamSwitch)[aria-checked=true] i:after{left:17px}
 .line.annotated>*{min-width:0}
 .line.annotated .sentence{line-height:2.28;overflow-wrap:anywhere;line-break:strict;max-width:100%}
 .line.annotated b{line-height:2.35;overflow-wrap:anywhere}
@@ -954,13 +954,26 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
  #continueHere{padding-left:10px}
 }
 @media(max-width:360px){.continuePlay span{max-width:145px}}
+
+.streamSwitch{font-size:13px;font-weight:550;gap:7px;color:#52685f;min-height:36px;white-space:nowrap;padding:0 4px}
+.streamSwitch[aria-checked=true]{color:var(--green)}
+.streamSwitch i,.streamSwitch i:after{transition:background .15s,left .15s}
+.streamSetting .streamSwitch{padding:0}
+@media(max-width:630px){
+ .tools:has(.streamSwitch){display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px 8px}
+ .tools:has(.streamSwitch) .spacer{display:none}
+ .tools .streamSwitch{grid-row:2;grid-column:1/3;justify-self:start;min-height:32px;font-size:12px}
+ .tools:has(.streamSwitch) .hide{grid-area:2/3/3/-1;justify-self:end;width:auto;font-size:12px;gap:5px}
+ .tools:has(.streamSwitch) .hide:has(+.filter){margin-right:42px}
+ .tools:has(.streamSwitch) .filter{grid-area:2/3/3/-1;justify-self:end}
+}
 </style>
 </head>
 <body>
 <header>
 <button id="menu" aria-label="课程目录" data-do="menu"></button>
 <button class="brand" data-do="home" title="返回当前课程">
-<svg viewBox="0 0 48 44" width="44" height="42" aria-hidden="true"><circle cx="24" cy="14" r="11.5" fill="#ed754f"/><path fill="#206356" stroke="white" stroke-width="2" d="M2 13Q12 12 24 21Q34 12 46 13V34Q34 33 24 41Q14 33 2 34Z"/><path fill="none" stroke="white" stroke-width="2" d="M24 20V41M7 20Q14 20 20 25M41 20Q34 20 28 25M7 26Q14 26 20 31M41 26Q34 26 28 31"/></svg>日和日语</button>
+<svg viewBox="0 0 48 44" width="44" height="42" aria-hidden="true"><circle cx="24" cy="14" r="11.5" fill="#ed754f"/><path fill="#206356" stroke="white" stroke-width="2" d="M2 13Q12 12 24 21Q34 12 46 13V34Q34 33 24 41Q14 33 2 34Z"/><path fill="none" stroke="white" stroke-width="2" d="M24 20V41M7 20Q14 20 20 25M41 20Q34 20 28 25M7 26Q14 26 20 31M41 26Q34 26 28 31"/></svg>日语学习</button>
 <div class="bookname">新编日语教程 <small>第三版</small></div><div id="shelf" role="group" aria-label="切换教材"></div>
 <nav id="headtools"></nav>
 </header>
@@ -7870,6 +7883,7 @@ const listenTools=(()=>{
     !int(r.idx,3000)||!int(r.round,4)||typeof r.series!=='boolean'||typeof r.file!=='string'||
     !/^(?:drills\/)?[\w-]{1,95}$/.test(r.file)||!int(r.ms??0,3600000)||
     !int(r.wordScope,2)||!int(r.filter,4)||!int(r.passage,2))return false
+  if(r.origin!==undefined&&!int(r.origin,r.l))return false
   if(r.example&&(r.tab!==0||typeof r.example!=='string'||!/^\d{3}-\d{1,3}$/.test(r.example)))return false
   return r.tab!==5||(['w','t'].includes(r.src)&&int(r.group,99)&&int(r.set,99)&&int(r.pos,999))
  }
@@ -7951,10 +7965,11 @@ const listenTools=(()=>{
   const list=[1,2,3,4,5].map(n=>n+' 遍')
   const durations=['关闭','15 分钟','30 分钟','60 分钟','播完本课']
   if(deadline)durations.push('计时中')
-  return '<div class="setting">每条播放'+choices('copies',list,copies-1,'','','每条播放次数')+'</div>'+
+  return '<div class="setting streamSetting">单词与课文'+continuousToggle()+'</div>'+
+   '<div class="setting">每条播放'+choices('copies',list,copies-1,'','','每条播放次数')+'</div>'+
    '<div class="setting">跟读间隔'+choices('gap',gaps.map(v=>v?v+' 秒':'无间隔'),gaps.indexOf(state.gap),'','','跟读间隔')+'</div>'+
    '<div class="setting">定时停止 <small class="timeLeft">'+(deadline?clock():'')+'</small>'+choices('sleep',durations,endLesson?4:deadline?5:0,'','','定时停止')+'</div>'+
-   '<p class="playNote">播完本课会顺序播到当前列表末尾。计时从设置时开始，暂停时也计时。手机锁屏后，系统可能延迟定时停止。</p>'
+   '<p class="playNote">开启跨课连播后，点「全部播放」从本课听到本册末尾。离线时跳过未下载的课。单曲循环和「播完本课」优先。</p><p class="playNote">计时从设置时开始，暂停时也计时。手机锁屏后，系统可能延迟定时停止。</p>'
  }
  function change(a,i){
   if(a==='copies'){
@@ -7979,6 +7994,7 @@ const listenTools=(()=>{
   const entry=queue[at],info=entry[2]
   if(info===true||(!info?.example&&!info?.drill&&(state.tab>2||entry.length!==2)))return
   const data={v:volume,l:state.id,tab:state.tab,idx:at,passage,wordScope,filter,file:entry[1],series,round}
+  if(crossPlayer.enabled())data.origin=crossPlayer.origin
   if(info?.example){
    if(state.tab!==0)return
    data.example=info.example
@@ -8046,7 +8062,7 @@ const listenTools=(()=>{
   function play(q){
    let i=q[r.idx]?.[1]===r.file?r.idx:q.findIndex(x=>x[1]===r.file)
    if(i<0)return fail()
-   start(q,i,!!r.series,false,Math.max(0,Math.min(copies-1,r.round)),(r.ms||0)/1000)
+   start(q,i,!!r.series,false,Math.max(0,Math.min(copies-1,r.round)),(r.ms||0)/1000,state.continuous?r.origin??l:l)
   }
   if(r.tab===5){
    if(![r.set,r.pos,r.group].every(x=>Number.isInteger(x)&&x>=0))return fail()
@@ -8099,41 +8115,231 @@ const listenTools=(()=>{
   get endLesson(){return endLesson}}
 })()
 
-// Build one local PCM recording for customised repetitions and pauses. One
-// continuous media element can advance without a JavaScript timer between clips.
-async function makePracticeTrack(seq,count,gap,speed,signal){
- const ctx=new OfflineAudioContext(1,1,22050)
- const response=await fetch('listen/'+seq.file+'.m4a',{signal})
+// Split the existing full-lesson recording at its sample-aligned cue points.
+// A filter may select just a few items. Decode the source once, in book order.
+const pcmHz=22050
+async function decodeClips(file,points,indices,signal){
+ const response=await fetch('listen/'+file+'.m4a',{signal})
  if(!response.ok)throw Error('audio')
+ const ctx=new OfflineAudioContext(1,1,pcmHz)
  const decoded=await ctx.decodeAudioData(await response.arrayBuffer())
- if(signal.aborted)throw Error('cancel')
- const hz=decoded.sampleRate,data=decoded.getChannelData(0)
- const blank=Math.round(gap*speed*hz),silence=new Blob([new Uint8Array(blank*2)])
- const parts=[],points=[],strides=[],lengths=[]
- let frames=0
- for(let i=0;i<seq.points.length-1;i++){
-  const first=Math.round(seq.points[i]*hz),final=i===seq.points.length-2
-  const last=Math.min(data.length,Math.round((seq.points[i+1]-(final?0:recordedGap))*hz))
-  if(last<=first)throw Error('clip')
+ if(signal.aborted||decoded.sampleRate!==pcmHz)throw Error('decode')
+ const data=decoded.getChannelData(0)
+ return indices.map(i=>{
+  const first=Math.round(points[i]*pcmHz)
+  const last=Math.min(data.length,Math.round((points[i+1]-(i+2===points.length?0:recordedGap))*pcmHz))
+  if(!(last>first))throw Error('clip')
   const pcm=new Int16Array(last-first)
   for(let j=first;j<last;j++)pcm[j-first]=Math.max(-32768,Math.min(32767,Math.round(data[j]*32768)))
-  const clip=new Blob([pcm])
-  points.push(frames/hz)
-  lengths.push(pcm.length/hz)
-  strides.push((pcm.length+blank)/hz)
-  for(let k=0;k<count;k++){
-   parts.push(clip);frames+=pcm.length
-   if(!final||k<count-1){parts.push(silence);frames+=blank}
+  return new Blob([pcm])
+ })
+}
+
+// Use a single native media timeline. Repetitions reuse immutable Blob parts.
+// Each lesson keeps its own UI indices, even when playback order is shuffled.
+function recording({count,gap,speed}){
+ const blank=Math.round(gap*speed*pcmHz),silence=new Blob([new Int16Array(blank)])
+ const parts=[]
+ let frames=0
+ function append(clips,order){
+  const points=[],strides=[],lengths=[]
+  for(const i of order){
+   const clip=clips[i],size=clip.size/2
+   points.push(frames/pcmHz)
+   lengths.push(size/pcmHz)
+   strides.push((size+blank)/pcmHz)
+   for(let k=0;k<count;k++){
+    parts.push(clip,silence)
+    frames+=size+blank
+   }
+  }
+  points.push(frames/pcmHz)
+  return {points,lengths,strides,order,count}
+ }
+ function finish(trailingGap=false){
+  if(!trailingGap){parts.pop();frames-=blank}
+  const head=new DataView(new ArrayBuffer(44))
+  const word=(i,s)=>{for(let k=0;k<s.length;k++)head.setUint8(i+k,s.charCodeAt(k))}
+  const u32=(i,v)=>head.setUint32(i,v,true),u16=(i,v)=>head.setUint16(i,v,true)
+  word(0,'RIFF');u32(4,36+frames*2);word(8,'WAVE');word(12,'fmt ');u32(16,16)
+  u16(20,1);u16(22,1);u32(24,pcmHz);u32(28,pcmHz*2);u16(32,2);u16(34,16);word(36,'data');u32(40,frames*2)
+  return new Blob([head.buffer,...parts],{type:'audio/wav'})
+ }
+ return {append,finish}
+}
+async function makePracticeTrack(seq,count,gap,speed,signal){
+ const indices=Array.from({length:seq.points.length-1},(_,i)=>i)
+ const clips=await decodeClips(seq.file,seq.points,indices,signal)
+ const track=recording({count,gap,speed}),group=track.append(clips,indices)
+ group.points[group.points.length-1]-=Math.round(gap*speed*pcmHz)/pcmHz
+ return {...seq,...group,url:URL.createObjectURL(track.finish())}
+}
+
+const crossPlayer=(()=>{
+ let origin=0,controller=null,warm=null
+ function cancel(){
+  controller?.abort()
+  controller=null;warm=null
+ }
+ function begin(l){
+  cancel();origin=l;api.direct=false
+ }
+ function applies(){
+  return state.continuous&&state.tab<2&&!listenTools.endLesson&&playbackMode()!==2
+ }
+ function enabled(){
+  return applies()&&series&&!overlaySound&&queue[at]?.length===2
+ }
+ async function playAll(){
+  let items=tracks()
+  if(applies()){
+   if(downloads.offline()&&!downloads.cached(volume,state.id)){
+    const id=generation
+    await downloads.forPlayback()
+    if(id!==generation||!applies())return
+   }
+   if(!items.length||downloads.offline()&&!downloads.cached(volume,state.id)){
+    const next=neighbor(state.id,1,false)
+    if(!next)return toast(downloads.offline()?'后面没有可播放的离线课程':'后面没有符合筛选条件的内容')
+    stop()
+    enter(next.l)
+    items=next.items
+   }
+  }
+  start(items,playbackMode()===3?Math.floor(Math.random()*items.length):0,true)
+ }
+ function source(){
+  const count=listenTools.count(),{mode,gap,speed,tab}=state
+  const signature=['book',volume,tab,mode,gap,speed,count,wordScope,filter,passage,origin].join(':')
+  if(prepared?.signature===signature){
+   const group=prepared.groups.find(g=>g.l===state.id)
+   if(group)return {...prepared,...group}
+  }
+  return {cross:true,custom:true,count,mode,gap,speed,signature,l:state.id,items:queue,selected:at}
+ }
+ function neighbor(l,direction,wrap=true){
+  const available=j=>!downloads.offline()||downloads.cached(volume,j)
+  for(let j=l+direction;j>=0&&j<course.length;j+=direction){
+   if(!available(j))continue
+   const items=tracks(j)
+   if(items.length)return {l:j,items}
+  }
+  if(!wrap||![1,3].includes(playbackMode()))return null
+  for(let j=direction>0?origin:course.length-1;j>=origin&&j<course.length;j+=direction){
+   if(!available(j))continue
+   const items=tracks(j)
+   if(items.length)return {l:j,items}
+  }
+  return null
+ }
+ async function decode(group,signal){
+  const c=course[group.l],words=state.tab===0
+  const ids=group.items.map(x=>x[1])
+  let file=window.hiyoriListeningFiles[ids.join(' ')],indices=ids.map((_,i)=>i)
+  if(!file){
+   const full=words?c.words.map(w=>w[5]):c.text.map(t=>t[3])
+   file=window.hiyoriListeningFiles[full.join(' ')]
+   // Keep the occurrence index for repeated recordings in a lesson.
+   indices=words?rows(group.l).map(o=>o.i):sections(group.l).map(o=>o.num)
+   if(!file||indices.some((i,j)=>full[i]!==ids[j]))throw Error('recording')
+  }
+  return decodeClips(file,window.hiyoriTimings[file].map(x=>x/1000),indices,signal)
+ }
+ function append(track,plan,group,clips,selected){
+  let order=clips.map((_,i)=>i)
+  if(plan.mode===3){
+   order=shuffle(order)
+   if(selected!==undefined){
+    const j=order.indexOf(selected)
+    order[j]=order[0]
+    order[0]=selected
+   }
+  }
+  return {l:group.l,items:group.items,...track.append(clips,order)}
+ }
+ // Join adjacent lessons in one resource so a suspended page needs no
+ // callbacks at the lesson boundary. Only keep the current and next pair.
+ async function batch(plan,first,signal,decoded,initial=false){
+  const clips=(await decoded)||await decode(first,signal)
+  if(signal.aborted)throw Error('cancel')
+  const track=recording(plan)
+  const groups=[append(track,plan,first,clips,initial?plan.selected:undefined)]
+  let last=first,second=neighbor(first.l,1,false),pending
+  if(second&&groups[0].points.at(-1)<480){
+   pending=decode(second,signal).catch(()=>null)
+   // A cold connection shouldn't delay the user's first play indefinitely.
+   let timer
+   const extra=initial&&!downloads.offline()?await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(resolve,650)})]):await pending
+   clearTimeout(timer)
+   if(signal.aborted)throw Error('cancel')
+   if(extra){
+    groups.push(append(track,plan,second,extra))
+    last=second;pending=null
+   }
+  }
+  const next=neighbor(last.l,1)
+  const loop=next?.l===first.l
+  return {groups,loop,blob:track.finish(!!next),next:loop?null:next,pending:next?.l===second?.l?pending:null}
+ }
+ async function prepare(plan,signal){
+  await downloads.forPlayback()
+  if(signal.aborted)throw Error('cancel')
+  const hit=warm?.l===plan.l&&warm.signature===plan.signature
+  if(!hit)cancel()
+  if(!controller)controller=new AbortController()
+  const current=controller
+  const abort=()=>current.abort()
+  signal.addEventListener('abort',abort,{once:true})
+  try{
+   const ready=hit&&await warm.task
+   if(signal.aborted||current.signal.aborted)throw Error('cancel')
+   const result=ready||await batch(plan,plan,current.signal,null,true)
+   if(signal.aborted||current.signal.aborted)throw Error('cancel')
+   const {groups,blob,loop,next,pending}=result
+   warm=next?{l:next.l,signature:plan.signature,task:batch(plan,next,current.signal,pending).catch(()=>null)}:null
+   return {signature:plan.signature,cross:true,groups,loop,...groups[0],url:URL.createObjectURL(blob)}
+  }finally{signal.removeEventListener('abort',abort)}
+ }
+ function select(group,i){
+  queue=group.items;at=i;round=0
+  enter(group.l)
+ }
+ function enter(l){
+  if(state.id===l)return
+  state.id=l
+  study.reset();expanded.add(uid());resetPractice();save();render()
+  if(!document.hidden){
+   $('#catalog').scrollTop=Math.max(0,($('.selected')?.offsetTop||0)-120)
+   window.scrollTo(0,0)
   }
  }
- points.push(frames/hz)
- const head=new DataView(new ArrayBuffer(44))
- const word=(i,s)=>{for(let k=0;k<s.length;k++)head.setUint8(i+k,s.charCodeAt(k))}
- const u32=(i,v)=>head.setUint32(i,v,true),u16=(i,v)=>head.setUint16(i,v,true)
- word(0,'RIFF');u32(4,36+frames*2);word(8,'WAVE');word(12,'fmt ');u32(16,16)
- u16(20,1);u16(22,1);u32(24,hz);u32(28,hz*2);u16(32,2);u16(34,16);word(36,'data');u32(40,frames*2)
- return {...seq,points,lengths,strides,count,url:URL.createObjectURL(new Blob([head.buffer,...parts],{type:'audio/wav'}))}
-}
+ function follow(t){
+  const group=sequence.groups.findLast(g=>g.points[0]<=t)||sequence.groups[0]
+  if(group.l===state.id)return false
+  sequence={...sequence,...group}
+  select(group,group.order[0])
+  return true
+ }
+ function advance(l,direction=1){
+  const target=neighbor(l,direction)
+  if(!target)return stop(true)
+  if(target.l<origin)origin=target.l
+  const group=sequence?.groups?.find(g=>g.l===target.l)
+  const index=direction>0?0:target.items.length-1
+  select(group||target,group?.order[index]??index)
+  combinedFailed=false
+  playNow(0,true,direction)
+ }
+ function step(direction){
+  const order=sequence?.order
+  const index=(order?order.indexOf(at):at)+direction
+  if(index<0||index>=queue.length)return advance(state.id,direction)
+  at=order?order[index]:index
+  round=0;playNow()
+ }
+ const api={enabled,source,begin,prepare,cancel,follow,advance,step,playAll,direct:false,get origin(){return origin}}
+ return api
+})()
 
 </script>
 <script>
@@ -8141,8 +8347,8 @@ async function makePracticeTrack(seq,count,gap,speed,signal){
 const downloads=(()=>{
  // Keep the existing per-lesson stores so a book can reuse older downloads,
  // and removing one book never touches the user's progress or other books.
- const prefix='hiyori-lesson-19-',shell='hiyori-base-22',previous=['hiyori-base-19','hiyori-base-20','hiyori-base-21']
- const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=book22'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-23',previous=['hiyori-base-19','hiyori-base-20','hiyori-base-21','hiyori-base-22']
+ const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=cross23'
  const size=n=>n&&n<1000000?Math.ceil(n/1000)+' KB':(n/1000000).toFixed(1)+' MB'
  const volumeOf=n=>Math.floor(n/100)-1
  const label=n=>titles[volumeOf(n)]+(n%100?' · 第 '+pad(n%100)+' 课':'全册')
@@ -8312,16 +8518,16 @@ const downloads=(()=>{
   const c=await caches.open(shell)
   const record=await read(c)
   if(record?.complete&&(await c.keys()).length===record.count){ready=true;return}
-  const home=await get('index.html?v=book22',signal)
+  const home=await get('index.html?v=cross23',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=book22')||!scripts.includes('offline.js?v=book22'))throw Error('version')
-  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=book22',summaryPath,
-   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=book22']
+  if(!scripts.includes('app.js?v=cross23')||!scripts.includes('offline.js?v=cross23'))throw Error('version')
+  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=cross23',summaryPath,
+   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=cross23']
   let bytes=home.size
   await pool(paths,async path=>{
-   const blob=await get(path==='practice.html'?'practice.html?v=book22':path,signal)
-   if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-22'))throw Error('version')
+   const blob=await get(path==='practice.html'?'practice.html?v=cross23':path,signal)
+   if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-23'))throw Error('version')
    if(path===summaryPath)JSON.parse(await blob.text())
    await c.put(path,new Response(blob));bytes+=blob.size
   })
@@ -8340,7 +8546,7 @@ const downloads=(()=>{
   const item=summary[n]
   job.current=n
   progress()
-  const blob=await get('offline/'+n+'.json?v=book22',signal)
+  const blob=await get('offline/'+n+'.json?v=cross23',signal)
   if(await digest(blob)!==item.hash)throw Error('version')
   const manifest=JSON.parse(await blob.text())
   if(manifest.length!==item.count||manifest.some(([path])=>!/^(voice|listen|practice-voice|pages[234]?|exercises)\/[\w/-]+\.(m4a|js|webp)$/.test(path)))throw Error('version')
@@ -8513,7 +8719,11 @@ const downloads=(()=>{
   if(document.hidden||active||!supported()||!document.querySelector('.cacheOpen'))return
   scan().then(()=>draw()).catch(()=>{})
  })
- return {show,button,indicators,markLessons,offline}
+ return {show,button,indicators,markLessons,offline,
+  cached:(v,l)=>done((v+1)*100+l+1),
+  async forPlayback(){
+   if(offline()&&supported()&&!saved.size&&!active)await scan().catch(()=>{})
+  }}
 })()
 
 </script>
@@ -8923,10 +9133,10 @@ function loadJSON(k){
  try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 }
 function newState(){
- return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],work:{},speed:1,gap:.65,mode:0,large:false,hide:false,hideKana:false}
+ return {id:0,tab:0,favs:[],done:[],known:[],wrong:[],work:{},speed:1,gap:.65,mode:0,continuous:false,large:false,hide:false,hideKana:false}
 }
 const states=keys.map(k=>Object.assign(newState(),loadJSON(k)))
-const prefKeys=['speed','gap','mode','large','hide','hideKana']
+const prefKeys=['speed','gap','mode','continuous','large','hide','hideKana']
 let volume=validVolume(loadJSON('hiyori.current'))
 const bookWords=books.map(book=>book.flatMap((c,l)=>c.words.map((w,i)=>({l,i,w,extra:i>=c.coreCount,key:l+'-'+i}))))
 let course=books[volume],state=states[volume],all=bookWords[volume],passage=0
@@ -8971,7 +9181,7 @@ const has=(a,k)=>state[a].includes(k)
 function flip(a,k){if(has(a,k))state[a]=state[a].filter(x=>x!==k);else state[a].push(k);save()}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('on'),2100)}
 function renderHeader(){
- document.title='日和日语 · 新编日语教程 '+titles[volume]+' · '+C().zh
+ document.title='日语学习 · 新编日语教程 '+titles[volume]+' · '+C().zh
  document.body.dataset.volume=volume
  $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')+choices('volume',titles,volume,'bookChoice','','切换教材')
  $('#menu').innerHTML=icon('menu',23)
@@ -9069,10 +9279,13 @@ function wordPitch(i){
  const info=meta.inferredAccent?'本词声调为补充标注。':w[2]==='-'?'':w[2].length>1?'列表默认播放第一种声调。':readings.length>1?'列表默认播放第一种读音。':''
  modal('声调与发音',`<h2 lang="ja">${w[0]}</h2>${rows}<p>${info}${w[2]==='-'?'本条未标注单一调型。':'横线表示每拍的相对高低，竖线标出降调位置。'}音频为合成示范，实际读法会随语境变化。</p>${btn('wordPage:'+w[6],icon('words',16)+'查看教材原页','sourceLink')}`,'pitchPanel')
 }
-function rows(){return all.filter(o=>o.l===state.id&&inGroup(C(),o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
+function rows(l=state.id){return all.filter(o=>o.l===l&&inGroup(course[l],o.i,wordScope)&&[true,!has('known',o.key),has('known',o.key),has('favs',o.key),has('wrong',o.key)][filter])}
 const speak=(i)=>ib('play:'+i,'audio','播放这一条','speak',17)
+function continuousToggle(){
+ return `<button type="button" data-do="continuous" class="streamSwitch" role="switch" aria-checked="${state.continuous}" aria-label="跨课连播">跨课连播<i aria-hidden="true"></i></button>`
+}
 function tools(){
- return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
+ return `<div class="tools">${btn('all',icon('play',14)+'全部播放','primary')+mode()+speed()+(state.tab<2?continuousToggle():'')}<div class="spacer"></div>${btn('hide',icon(state.hide?'blind':'eye',17)+(state.hide?'显示':'隐藏')+(state.tab===0?'释义':'译文'),'hide') }${state.tab===0?choices('filter',['筛选',...filters.slice(1)],filter,'filter '+(filter?'green':''),icon('filter',16),'筛选单词'):''}</div>`
 }
 function words(){
  let list=rows()
@@ -9083,8 +9296,8 @@ function words(){
  return divider+`<div class="row entry" data-track="${j}" id="w${i}"><span class="ord">${pad(i+1-(extra?C().coreCount:0))}</span><div class="jp" lang="ja">${speak(j)}${btn('play:'+j,word,'word')}</div><span class="kana" lang="ja">${state.hideKana?btn('reveal',kana||word,'conceal','显示假名'):kana||word}</span>${accentButton(w,i)}<div class="definition">${wordTypes(w)}<div class="zh">${state.hide?btn('reveal',zh,'conceal','显示释义'):zh}</div></div><div class="actions">${study.entry(i)+star(key)+know(key)}</div></div>${study.expansion(i)}`
  }).join('')+(list.length?'':`<div class="empty">当前筛选下没有单词${btn('reset','查看全部单词','outline')}</div>`)
 }
-function sections(){
- return C().text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
+function sections(l=state.id){
+ return course[l].text.map((row,num)=>({row,num})).filter(({row})=>!volume||passage===0||(passage===1)===(row[0]==='课文'))
 }
 function readingPage(){return volume>=2?(passage===2?C().dialogPage:C().pages[0]):C().pages[0]+1}
 function texts(){
@@ -9135,7 +9348,7 @@ const listening=(()=>{
   safely(()=>{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'})
   if(!system)return
   safely(()=>system.metadata=new MediaMetadata({
-   title:label,artist:'日和日语',album:titles[volume]+' · 第 '+pad(state.id+1)+' 课'
+   title:label,artist:'日语学习',album:titles[volume]+' · 第 '+pad(state.id+1)+' 课'
   }))
   for(const action of handlers)safely(()=>system.setActionHandler(action,null))
   handlers=[]
@@ -9176,7 +9389,7 @@ const listening=(()=>{
    pause:()=>{if(playing)pause()},
    stop
   }
-  if(queue.length>1){
+  if(queue.length>1||crossPlayer.enabled()){
    actions.nexttrack=()=>moveTrack(1)
    actions.previoustrack=()=>moveTrack(-1)
   }
@@ -9191,8 +9404,8 @@ audio.setAttribute('playsinline','')
 document.body.append(audio)
 
 let queue=[],at=0,playing=false,series=false,waitId=0,generation=0,overlaySound=false
-function tracks(){
- return state.tab===0?rows().map(({w})=>[w[0],w[5]]):state.tab===1?sections().map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
+function tracks(l=state.id){
+ return state.tab===0?rows(l).map(({w})=>[w[0],w[5]]):state.tab===1?sections(l).map(({row:x})=>[x[1],x[3]]):C().grammar.map(x=>[x[2],x[4]])
 }
 function highlight(){
  study.paint()
@@ -9210,7 +9423,7 @@ function clearKana(){
 }
 function stop(natural=false){
  const sessionEnded=listenTools.finish(natural===true)
- releasePractice()
+ crossPlayer.cancel();releasePractice()
  round=0
  clearKana()
  generation++;clearWait()
@@ -9251,15 +9464,15 @@ function updatePlayer(){
  const drill=queue[at][2]?.drill
  $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
  if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
 }
-function start(q,i=0,multi=false,silent=false,turn=0,offset=0){
+function start(q,i=0,multi=false,silent=false,turn=0,offset=0,origin=state.id){
  if(!q.length)return toast('当前没有可播放的内容')
- stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;listenTools.begin();playNow(offset)
+ stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;crossPlayer.begin(origin);listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
 // Match the exact current queue, never an entire exercise with undisclosed answers.
@@ -9274,6 +9487,7 @@ function releasePractice(){
  prepared=null
 }
 function sequenceForQueue(){
+ if(!combinedFailed&&!crossPlayer.direct&&crossPlayer.enabled())return crossPlayer.source()
  if(combinedFailed||overlaySound||queue[at]?.[2]?.repeat||queue.length<2||playbackMode()>1||(!series&&playbackMode()!==1))return null
  const file=window.hiyoriListeningFiles?.[queue.map(x=>x[1]).join(' ')]
  const ms=file&&window.hiyoriTimings?.[file]
@@ -9286,22 +9500,24 @@ function sequenceForQueue(){
 }
 function segmentStart(){
  if(!sequence)return 0
- return sequence.points[at]+(sequence.strides?.[at]||0)*round
+ const j=sequence.order?sequence.order.indexOf(at):at
+ return sequence.points[j]+(sequence.strides?.[j]||0)*round
 }
 function segmentLength(){
  if(!sequence)return audio.duration
- if(sequence.lengths)return sequence.lengths[at]
+ if(sequence.lengths)return sequence.lengths[sequence.order?sequence.order.indexOf(at):at]
  return sequence.points[at+1]-sequence.points[at]-(at+1<queue.length?recordedGap:0)
 }
 function withinClip(){
- if(preparing)return 0
+ if(preparing)return preparing.offset
  return Math.max(0,Math.min(segmentLength()||0,(pending??audio.currentTime)-segmentStart()))
 }
 function nativeLoop(){
  if(listenTools.endLesson)return false
- if(sequence)return playbackMode()===1
+ if(sequence?.cross)return sequence.loop
+ if(sequence)return !crossPlayer.enabled()&&playbackMode()===1
  const item=queue[at]?.[2]
- if(!queue.length||panel.open&&panel.className==='intro')return false
+ if(!queue.length||crossPlayer.enabled()||panel.open&&panel.className==='intro')return false
  const repeat=item?.example&&(!series||item.repeat)?item.repeat:!overlaySound&&(playbackMode()===2||playbackMode()!==0&&queue.length===1)
  return !!repeat&&(state.gap===0||document.hidden)
 }
@@ -9328,12 +9544,15 @@ function syncTrack(){
  // A seek to a cue boundary may round down by a fraction of a sample.
  // Use one sample of tolerance when identifying both the word and its pass.
  const t=audio.currentTime+1/22050
- let i=at
+ const changed=sequence.cross&&crossPlayer.follow(t)
+ let i=sequence.order?sequence.order.indexOf(at):at
  while(i+1<queue.length&&sequence.points[i+1]<=t)i++
  while(i>0&&sequence.points[i]>t)i--
  const turn=sequence.strides?Math.max(0,Math.min(sequence.count-1,Math.floor((t-sequence.points[i])/sequence.strides[i]))):0
- if(at!==i||round!==turn){
+ if(sequence.order)i=sequence.order[i]
+ if(changed||at!==i||round!==turn){
   at=i;round=turn
+  if(changed)listening.regular()
   listenTools.remember()
   if(!document.hidden){displayTrack();listening.caption()}
  }
@@ -9350,6 +9569,7 @@ function seekWhenReady(){
 function moveTrack(direction){
  if(!queue.length)return
  syncTrack()
+ if(crossPlayer.enabled())return crossPlayer.step(direction)
  if(series&&queue[at]?.[2]?.example)queue[at][2].repeat=false
  round=0
  at=(at+direction+queue.length)%queue.length
@@ -9367,37 +9587,45 @@ function applyMode(clearRepeat=true){
 }
 function fallback(id){
  if(id!==generation||!sequence)return false
- combinedFailed=true
+ combinedFailed=true;crossPlayer.cancel()
  playNow(withinClip(),playing)
  return true
 }
-function playNow(offset=0,shouldPlay=true){
+function playNow(offset=0,shouldPlay=true,edge=0){
  if(listenTools.tick())return
  clearWait()
  const id=++generation
  const prev=sequence
  preparing?.abort();preparing=null
  sequence=sequenceForQueue()
- const same=sequence&&sequence.signature===prev?.signature&&!audio.error
+ if(!sequence?.cross)crossPlayer.cancel()
+ if(prepared&&prepared.signature!==sequence?.signature)releasePractice()
+ const same=sequence&&sequence.signature===prev?.signature&&sequence.url===prev?.url&&!audio.error
  pending=null
  audio.onended=null
  audio.onerror=null
  playing=shouldPlay
  if(sequence?.custom&&!sequence.url){
   const ctl=preparing=new AbortController()
+  ctl.offset=offset
   const source=sequence
   sequence=null
   audio.pause()
   displayTrack()
   const timeout=setTimeout(()=>ctl.abort(),18000)
-  makePracticeTrack(source,source.count,state.gap,state.speed,ctl.signal).then(track=>{
+  const task=source.cross?crossPlayer.prepare(source,ctl.signal):makePracticeTrack(source,source.count,state.gap,state.speed,ctl.signal)
+  task.then(track=>{
    if(id!==generation){URL.revokeObjectURL(track.url);return}
    releasePractice()
    prepared=track
+   if(edge&&track.cross)at=edge>0?track.order[0]:track.order.at(-1)
    playNow(offset,playing)
   }).catch(()=>{
    if(id!==generation)return
-   preparing=null;combinedFailed=true
+   preparing=null
+   // A decoder failure should still allow playback of the original lesson files.
+   if(source.cross){crossPlayer.cancel();crossPlayer.direct=true}
+   else combinedFailed=true
    playNow(offset,playing)
   }).finally(()=>clearTimeout(timeout))
   return
@@ -9417,11 +9645,17 @@ function playNow(offset=0,shouldPlay=true){
  audio.onended=()=>{
   if(id!==generation||listenTools.tick())return
   const item=queue[at]?.[2],mode=playbackMode()
-  if(sequence)return mode===1?moveTrack(1):stop(true)
+  if(sequence?.cross){
+   // Time updates can be coalesced while the screen is off.
+   crossPlayer.follow(Infinity)
+   return crossPlayer.advance(state.id)
+  }
+  if(sequence)return crossPlayer.enabled()?crossPlayer.advance(state.id):mode===1?moveTrack(1):stop(true)
   const repeat=item?.repeat&&!listenTools.endLesson
   const more=!repeat&&round+1<listenTools.count()
   const last=item?.example&&!series||overlaySound||(!series&&!mode)||
     (mode===0||panel.open&&panel.className==='intro')&&at===queue.length-1
+  if(!more&&!repeat&&at===queue.length-1&&crossPlayer.enabled())return crossPlayer.advance(state.id)
   if(!more&&!repeat&&last)return stop(true)
   waitId=setTimeout(()=>{
    if(id!==generation||listenTools.tick())return
@@ -9541,7 +9775,7 @@ function intro(id){
 function backup(){
  const a=document.createElement('a')
  const file=new Blob([JSON.stringify({version:3,course:'hiyori',books:states})],{type:'application/json'})
- a.href=URL.createObjectURL(file);a.download='日和日语-学习进度.json'
+ a.href=URL.createObjectURL(file);a.download='日语学习-学习进度.json'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 async function restore(file){
@@ -9611,6 +9845,7 @@ document.addEventListener('change',e=>{
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
  if(a==='volume')return switchBook(i)
  if(['mode','speed','gap','copies','sleep'].includes(a)){
+  syncTrack()
   if(a==='mode'){state.mode=i;if(listenTools.endLesson)listenTools.change('sleep',0)}
   if(a==='speed'){state.speed=rates[i];audio.defaultPlaybackRate=audio.playbackRate=state.speed}
   if(a==='gap')state.gap=gaps[i]
@@ -9625,7 +9860,7 @@ document.addEventListener('change',e=>{
   return
  }
  if(a==='pg'){page=range[0]+i;showPage();return}
- if(a==='filter'){filter=i;stop()}
+ if(a==='filter'){stop();filter=i}
  if(a==='type'||a==='scope'){
  stop();if(a==='type')listen=!!i;else practiceScope=i
  resetPractice();listenQuestion()
@@ -9708,8 +9943,17 @@ document.addEventListener('click',e=>{
  case 'pgNext':page=Math.min(range[1],page+1);return showPage()
  case 'plus':case 'minus':zoom=Math.max(.65,Math.min(2.5,zoom+(a==='plus'?.25:-.25)));$('#paper img').style.width=zoom*100+'%';return
  case 'title':return start([[C().ja,C().track,true]])
- case 'all':return start(tracks(),playbackMode()===3?Math.floor(Math.random()*tracks().length):0,true)
- case 'play':return start(tracks(),i)
+ case 'all':return crossPlayer.playAll()
+ case 'play':return start(tracks(),i,state.tab===1&&state.continuous)
+ case 'continuous':
+  syncTrack()
+  state.continuous=!state.continuous
+  if(state.continuous&&state.tab===1&&queue[at]?.length===2)series=true
+  crossPlayer.begin(state.id)
+  save()
+  for(const el of $$('[data-do=continuous]'))el.setAttribute('aria-checked',String(state.continuous))
+  applyMode(false);updatePlayer()
+  return
  case 'prev':case 'next':return moveTrack(a==='prev'?-1:1)
  case 'toggle':return pause()
  case 'hide':state.hide=!state.hide;save();break
@@ -10478,7 +10722,7 @@ async function loadScript(src){
  return false
 }
 async function accountScripts(){
- const script=name=>loadScript(name+'.js?v='+(name==='account'?'book22':'plus9'))
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'cross23':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')

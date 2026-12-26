@@ -31,7 +31,7 @@ function unpack(d){
    const choices=k==='done'?book.map((_,j)=>j):bookWords[i].map(o=>o.key)
    s[k]=choices.filter(key=>d[i+'.'+k+'.'+key]===true)
   }
-  for(const [k,allowed] of Object.entries({speed:rates,gap:gaps,mode:[0,1,2,3],hide:[true,false],large:[true,false],hideKana:[true,false]}))
+  for(const [k,allowed] of Object.entries({speed:rates,gap:gaps,mode:[0,1,2,3],continuous:[true,false],hide:[true,false],large:[true,false],hideKana:[true,false]}))
    if(allowed.includes(d[k]))s[k]=d[k]
   return s
  })

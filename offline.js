@@ -2,8 +2,8 @@
 const downloads=(()=>{
  // Keep the existing per-lesson stores so a book can reuse older downloads,
  // and removing one book never touches the user's progress or other books.
- const prefix='hiyori-lesson-19-',shell='hiyori-base-22',previous=['hiyori-base-19','hiyori-base-20','hiyori-base-21']
- const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=book22'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-23',previous=['hiyori-base-19','hiyori-base-20','hiyori-base-21','hiyori-base-22']
+ const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=cross23'
  const size=n=>n&&n<1000000?Math.ceil(n/1000)+' KB':(n/1000000).toFixed(1)+' MB'
  const volumeOf=n=>Math.floor(n/100)-1
  const label=n=>titles[volumeOf(n)]+(n%100?' · 第 '+pad(n%100)+' 课':'全册')
@@ -173,16 +173,16 @@ const downloads=(()=>{
   const c=await caches.open(shell)
   const record=await read(c)
   if(record?.complete&&(await c.keys()).length===record.count){ready=true;return}
-  const home=await get('index.html?v=book22',signal)
+  const home=await get('index.html?v=cross23',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=book22')||!scripts.includes('offline.js?v=book22'))throw Error('version')
-  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=book22',summaryPath,
-   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=book22']
+  if(!scripts.includes('app.js?v=cross23')||!scripts.includes('offline.js?v=cross23'))throw Error('version')
+  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=cross23',summaryPath,
+   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=cross23']
   let bytes=home.size
   await pool(paths,async path=>{
-   const blob=await get(path==='practice.html'?'practice.html?v=book22':path,signal)
-   if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-22'))throw Error('version')
+   const blob=await get(path==='practice.html'?'practice.html?v=cross23':path,signal)
+   if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-23'))throw Error('version')
    if(path===summaryPath)JSON.parse(await blob.text())
    await c.put(path,new Response(blob));bytes+=blob.size
   })
@@ -201,7 +201,7 @@ const downloads=(()=>{
   const item=summary[n]
   job.current=n
   progress()
-  const blob=await get('offline/'+n+'.json?v=book22',signal)
+  const blob=await get('offline/'+n+'.json?v=cross23',signal)
   if(await digest(blob)!==item.hash)throw Error('version')
   const manifest=JSON.parse(await blob.text())
   if(manifest.length!==item.count||manifest.some(([path])=>!/^(voice|listen|practice-voice|pages[234]?|exercises)\/[\w/-]+\.(m4a|js|webp)$/.test(path)))throw Error('version')
@@ -374,5 +374,9 @@ const downloads=(()=>{
   if(document.hidden||active||!supported()||!document.querySelector('.cacheOpen'))return
   scan().then(()=>draw()).catch(()=>{})
  })
- return {show,button,indicators,markLessons,offline}
+ return {show,button,indicators,markLessons,offline,
+  cached:(v,l)=>done((v+1)*100+l+1),
+  async forPlayback(){
+   if(offline()&&supported()&&!saved.size&&!active)await scan().catch(()=>{})
+  }}
 })()
