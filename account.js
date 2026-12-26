@@ -92,6 +92,7 @@ const audioFields=['audioLast','audioCopies','audioTimer','speed','gap','mode']
 const audioKeys=new Set(audioFields.flatMap(k=>[k,k+'At']))
 const onlyAudio=data=>Object.fromEntries(Object.entries(data).filter(([k])=>audioKeys.has(k)))
 const hasNewAudio=r=>Object.keys(r.pending).some(k=>audioKeys.has(k))
+let lastKeepalive='',lastBeaconAt=0
 let syncedOnce=false,lastAudioWrite=0,authSession=null
 function audioPatch(r,k,value,legacy=false){
  const stamp=k+'At'
@@ -108,18 +109,28 @@ function audioEdit(k,value,urgent=false){
  status='待同步';paint()
  // Long playlists need periodic checkpoints even if items change every second.
  const wait=urgent?0:Math.max(0,8000-(Date.now()-lastAudioWrite))
+ if(document.hidden&&k==='audioLast'){
+  // WebKit can keep the audio clock running while JS timers are throttled.
+  if(urgent||Date.now()-lastBeaconAt>=6000)flushAudio(true)
+  return
+ }
  schedule(wait)
 }
-function flushAudio(leaving=false){
+function flushAudio(leaving=document.hidden){
  if(!user)return
  const r=outstanding||read(user.id)
  if(!hasNewAudio(r))return
+ if(!navigator.onLine)return
  if(leaving&&authSession?.user.id===user.id&&authSession.access_token){
   // Safari can freeze the page before an asynchronous token lookup finishes.
   // The queued edits remain available locally until a normal sync confirms them.
+  const body=JSON.stringify({owner_id:user.id,changes:onlyAudio(r.pending),compact:true})
+  if(body===lastKeepalive&&Date.now()-lastBeaconAt<2000)return
+  lastKeepalive=body
+  lastBeaconAt=Date.now()
   fetch(cfg.url+'/rest/v1/rpc/hiyori_sync_v2',{method:'POST',keepalive:true,
    headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+authSession.access_token},
-   body:JSON.stringify({owner_id:user.id,changes:onlyAudio(r.pending),compact:true})}).catch(()=>{})
+   body}).catch(()=>{})
  }else sync()
 }
 function acceptAudio(data){
@@ -185,7 +196,7 @@ const timed=(url,options={})=>{
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000)
  return fetch(url,{...options,signal:ctrl.signal}).finally(()=>clearTimeout(timer))
 }
-async function exchange(me){
+async function exchange(me,playbackOnly){
  if(user!==me)return
  const {data:{session},error}=await auth.getSession()
  if(error||session?.user.id!==me.id)throw Error('session')
@@ -193,7 +204,7 @@ async function exchange(me){
  const r=outstanding||read(me.id)
  const sent={...r.pending}
  const audioUpdate=hasNewAudio(r)
- const compact=syncedOnce&&audioUpdate&&Object.keys(sent).every(k=>audioKeys.has(k))
+ const compact=syncedOnce&&(playbackOnly||audioUpdate)&&Object.keys(sent).every(k=>audioKeys.has(k))
  if(audioUpdate)lastAudioWrite=Date.now()
  const res=await timed(cfg.url+'/rest/v1/rpc/hiyori_sync_v2',{method:'POST',
   headers:{'Content-Type':'application/json',apikey:cfg.key,Authorization:'Bearer '+session.access_token},
@@ -223,16 +234,16 @@ async function exchange(me){
   needsRefresh=true
  }else{display(result);needsRefresh=false}
  status=hasKeys(latest.pending)?'待同步':needsRefresh?'有新进度，点立即同步查看':'已同步'
- if(hasKeys(latest.pending))schedule(Object.keys(latest.pending).every(k=>audioKeys.has(k))&&playing?Math.max(100,8000-(Date.now()-lastAudioWrite)):100)
+ if(hasKeys(latest.pending)&&!(document.hidden&&Object.keys(latest.pending).every(k=>audioKeys.has(k))))schedule(Object.keys(latest.pending).every(k=>audioKeys.has(k))&&playing?Math.max(100,8000-(Date.now()-lastAudioWrite)):100)
 }
 let active=null
-function sync(){
+function sync(playbackOnly=false){
  const me=user
- if(!me)return Promise.resolve()
+ if(!me||!navigator.onLine)return Promise.resolve()
  if(active)return active
  clearTimeout(syncTimer);syncDue=0
  writing=true;status='正在同步…';paint()
- const job=()=>exchange(me)
+ const job=()=>exchange(me,playbackOnly)
  active=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('hiyori-sync-'+me.id,job):job())
  .catch(err=>{
   if(user===me){status=err.message==='session'?'登录已过期，请重新登录':'网络异常，进度暂存本机';schedule(20000)}
@@ -245,7 +256,7 @@ function changeUser(session,initial=false){
  authSession=session
  const next=session?.user
  if((next?.id||null)===(user?.id||null))return
- closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);syncDue=0;syncedOnce=false;lastAudioWrite=0;active=null;outstanding=null;writing=false;needsRefresh=false
+ closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);syncDue=0;syncedOnce=false;lastAudioWrite=0;lastBeaconAt=0;lastKeepalive='';active=null;outstanding=null;writing=false;needsRefresh=false
  entryView=!!next&&initial&&typeof entryBook!=='undefined'&&typeof entrySource!=='undefined'
  user=next?{id:next.id,name:next.email||'学习者'}:null
  if(!user){status='';display(guest(),true);return}
@@ -421,8 +432,17 @@ window.addEventListener('online',()=>sync())
 window.addEventListener('focus',()=>{if(user&&!document.hidden&&!playing)sync()})
 document.addEventListener('visibilitychange',()=>{
  if(!user)return
- if(!document.hidden||hasKeys((outstanding||read(user.id)).pending))sync()
+ if(!document.hidden)return sync()
+ const keys=Object.keys((outstanding||read(user.id)).pending)
+ if(keys.some(k=>!audioKeys.has(k)))sync()
+ else if(keys.length)flushAudio(true)
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
+// Only poll more often while another device has recently been listening.
+setInterval(()=>{
+ if(!user||document.hidden||playing||preparing||!navigator.onLine||active)return
+ const r=outstanding||read(user.id)
+ if(r.data.audioLast&&Date.now()-r.data.audioLastAt<60000&&!hasKeys(r.pending))sync(true)
+},10000)
 setInterval(()=>{if(user&&!document.hidden&&navigator.onLine)sync()},45000)
 })()

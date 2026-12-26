@@ -7885,7 +7885,7 @@ const listenTools=(()=>{
   last='';marked=false;store('last',null)
   account?.audioEdit('audioLast','',true)
  }
- function checkpoint(leaving=false){
+ function checkpoint(leaving=document.hidden){
   if(trackOwner!==identity()||!queue.length||overlaySound)return
   if(playing&&!preparing){syncTrack();remember(true)}
   account?.flushAudio(leaving)
@@ -8056,9 +8056,9 @@ const listenTools=(()=>{
   audio.addEventListener('playing',()=>{if(!tick())remember()})
   audio.addEventListener('timeupdate',()=>{if(playing&&!preparing&&!tick())remember()})
   audio.addEventListener('seeked',()=>{if(!preparing&&!audio.ended&&playing)remember(true)})
-  document.addEventListener('visibilitychange',()=>{if(!tick()&&document.hidden)checkpoint()})
+  document.addEventListener('visibilitychange',()=>{if(!tick())checkpoint()})
   window.addEventListener('pagehide',()=>checkpoint(true))
-  window.addEventListener('pageshow',()=>{tick();card()})
+  window.addEventListener('pageshow',e=>{if(!tick()&&e.persisted)checkpoint();card()})
   card()
  }
  return {legacy,receive,superseded,checkpoint,modeNow,count,options,clock,tick,change,remember,card,begin,finish,forget,restore,init,
@@ -8105,7 +8105,7 @@ async function makePracticeTrack(seq,count,gap,speed,signal){
 <script>
 'use strict'
 const downloads=(()=>{
- const prefix='hiyori-lesson-19-',shell='hiyori-base-20',previous='hiyori-base-19',meta='/__hiyori_cache_record'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-21',previous=['hiyori-base-19','hiyori-base-20'],meta='/__hiyori_cache_record'
  const size=n=>(n/1000000).toFixed(1)+' MB'
  const label=n=>titles[Math.floor(n/100)-1]+' · 第 '+pad(n%100)+' 课'
  const supported=()=>window.isSecureContext&&'caches' in window&&'serviceWorker' in navigator
@@ -8189,9 +8189,9 @@ const downloads=(()=>{
   const home=await get('index.html',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=sync20'))throw Error('version')
+  if(!scripts.includes('app.js?v=lock21'))throw Error('version')
   const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=listen19',
-    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=sync20']
+    ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=lock21']
   let bytes=home.size
   await c.put('index.html',new Response(home))
   await pool(paths,async path=>{
@@ -8199,7 +8199,7 @@ const downloads=(()=>{
    await c.put(path,new Response(blob));bytes+=blob.size
   })
   await write(c,{bytes,complete:true})
-  await caches.delete(previous)
+  await Promise.all(previous.map(k=>caches.delete(k)))
  }
  async function save(n){
   if(active)return
@@ -8262,13 +8262,13 @@ const downloads=(()=>{
   if(op==='remove'){b.dataset.cache='delete:'+n;b.textContent='确认删除';return}
   if(op==='delete'&&!active){
    await caches.delete(prefix+n)
-   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await Promise.all([caches.delete(shell),caches.delete(previous)])
+   if(!(await caches.keys()).some(k=>k.startsWith(prefix)))await Promise.all([shell,...previous].map(k=>caches.delete(k)))
    refresh('已移除本课离线文件，学习记录已保留。')
   }
  })
  // Keep downloaded lessons. Replace only their shared shell after a successful update.
  async function upgrade(){
-  if(!supported()||!navigator.onLine||active||updating||!await caches.has(previous))return
+  if(!supported()||!navigator.onLine||active||updating||!(await caches.keys()).some(k=>previous.includes(k)))return
   updating=refreshCore(new AbortController().signal).finally(()=>{updating=null})
   await updating
  }
@@ -10236,7 +10236,7 @@ async function loadScript(src){
  return false
 }
 async function accountScripts(){
- const script=name=>loadScript(name+'.js?v='+(name==='account'?'sync20':'plus9'))
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'lock21':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')

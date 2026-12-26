@@ -70,7 +70,7 @@ const listenTools=(()=>{
   last='';marked=false;store('last',null)
   account?.audioEdit('audioLast','',true)
  }
- function checkpoint(leaving=false){
+ function checkpoint(leaving=document.hidden){
   if(trackOwner!==identity()||!queue.length||overlaySound)return
   if(playing&&!preparing){syncTrack();remember(true)}
   account?.flushAudio(leaving)
@@ -241,9 +241,9 @@ const listenTools=(()=>{
   audio.addEventListener('playing',()=>{if(!tick())remember()})
   audio.addEventListener('timeupdate',()=>{if(playing&&!preparing&&!tick())remember()})
   audio.addEventListener('seeked',()=>{if(!preparing&&!audio.ended&&playing)remember(true)})
-  document.addEventListener('visibilitychange',()=>{if(!tick()&&document.hidden)checkpoint()})
+  document.addEventListener('visibilitychange',()=>{if(!tick())checkpoint()})
   window.addEventListener('pagehide',()=>checkpoint(true))
-  window.addEventListener('pageshow',()=>{tick();card()})
+  window.addEventListener('pageshow',e=>{if(!tick()&&e.persisted)checkpoint();card()})
   card()
  }
  return {legacy,receive,superseded,checkpoint,modeNow,count,options,clock,tick,change,remember,card,begin,finish,forget,restore,init,
