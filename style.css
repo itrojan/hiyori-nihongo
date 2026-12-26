@@ -884,7 +884,7 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
  #player.drillPlayer .choice{font-size:12px;padding:0 1px}
 }
 
-/* Listening preferences, resume point and per-lesson downloads. */
+/* Listening preferences, resume point and offline courses. */
 .audioOptions{margin-left:12px;min-width:32px;min-height:28px;padding:0 7px;gap:4px;border-radius:14px;color:var(--green);background:var(--mint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .audioOptions span:empty{display:none}
 #continueHere{display:flex;align-items:center;justify-content:space-between;background:var(--mint);color:var(--strong);border-radius:12px;margin-top:12px;padding:3px 8px 3px 16px;gap:6px}
@@ -893,15 +893,49 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
 #continueHere .ib,.continuePlay svg{flex:none}
 .cacheLink{gap:8px;color:var(--green);font-weight:600}
 .playNote,.cacheNote{font-size:13px;color:#526b60;line-height:1.65}
-.cacheHero{padding:18px;background:#eff7f2;border-radius:15px}
-.cacheHero strong{font-size:18px;color:var(--strong)}
-.cacheHero p{margin:4px 0 15px}
-.cacheTotal{font-weight:600;font-size:14px;margin:18px 0 3px}
-.cacheItem{display:flex;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--border)}
-.cacheItem button:first-child{margin-right:auto;display:grid;gap:2px;text-align:left;color:var(--strong)}
-.cacheItem small{color:#577467}
-.cacheItem .outline{padding:0 10px;min-height:34px}
-#cacheActive progress{display:block;width:100%;height:12px;accent-color:var(--green);margin:12px 0}
+.pageBtn.cacheOpen{bottom:auto;top:16px}
+.lesson.cached .num{position:relative}
+.lesson.cached .num:after{content:'';width:7px;height:7px;position:absolute;right:-4px;bottom:-3px;border:1px solid white;border-radius:50%;background:#32936b}
+.offlinePanel{width:min(530px,94vw)}
+.offlinePanel .modalbody{padding-top:15px}
+.cacheBooks{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#f1f5f1;border-radius:12px;padding:4px;margin-bottom:12px}
+.cacheBooks button{font-size:14px;font-weight:550;border-radius:9px;height:35px}
+.cacheBooks [aria-pressed=true]{background:var(--green);color:white}
+.cacheHero,.cacheTotal,.cacheItem,#cacheActive>div,#offlineNote{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cacheHero,#offlineNote{background:var(--mint);color:var(--strong);border-radius:13px;padding:14px 16px}
+.cacheHero b{font-size:16px}
+.cacheHero small,.cacheTitle small,#cacheActive small{display:block;font-size:12px;color:#597368;font-weight:400}
+.cacheHero strong{display:flex;align-items:center;gap:5px;font-size:14px}
+.cacheHero .primary{padding-inline:13px}
+.cacheTotal{margin-top:12px;color:#516c60;font-size:12px;min-height:28px}
+.cacheNote:not(:empty){margin-top:10px;color:var(--green)}
+.offlinePanel .cacheHint{margin:4px 0 12px;font-size:12px;color:#5f746c;line-height:1.7}
+.cacheItem{border-top:1px solid var(--border);padding:7px 0}
+.cacheTitle{flex:1;text-align:left;justify-content:flex-start;min-width:0;padding:6px 0;gap:11px}
+.cacheTitle>span{font-size:12px;color:#75837e;font-variant-numeric:tabular-nums}
+.cacheTitle div{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cacheItem.current .cacheTitle{color:var(--green);font-weight:600}
+.cacheItem .outline{font-size:12px;padding-inline:10px;min-height:36px;gap:4px}
+.cacheActions{display:grid;justify-items:end;flex:none}
+.cacheActions .outline+.cacheRemove{padding:4px 0}
+.cacheRemove{font-size:12px;padding:7px 0 7px 5px;color:#8d5848}
+[data-cache^="delete:"]{font-weight:600;color:#b53322}
+.offlinePanel button:disabled{opacity:.55;cursor:default}
+#cacheActive{margin-top:12px;color:var(--green);font-size:14px;font-weight:600}
+#cacheActive progress{display:block;width:100%;height:12px;accent-color:var(--green);margin:8px 0}
+#offlineNote{font-size:13px;margin-bottom:10px;padding:9px 13px}
+@media(max-width:690px){
+ .pageBtn.cacheOpen{top:9px}
+ .offlinePanel .modalbody{padding:13px 15px 20px}
+ .cacheHero{padding:12px}
+ .cacheHero .primary,.cacheBooks button{font-size:13px}
+}
+@media(max-width:360px){
+ .cacheHero{padding:10px 8px}
+ .cacheHero .primary,.cacheItem .outline{font-size:11px;padding-inline:6px}
+ .cacheBooks button{font-size:12px}
+}
+
 .playSetup .setting .choice,.generalSetup .setting .choice{margin-left:10px;color:var(--green)}
 @media(max-width:690px){
  #player .now{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}

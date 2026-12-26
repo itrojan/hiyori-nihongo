@@ -1,5 +1,6 @@
 // Rebuild the download lists after changing course content or media.
-import {readFileSync,writeFileSync,statSync,readdirSync,mkdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {runInNewContext} from 'node:vm'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
@@ -7,7 +8,8 @@ const read=f=>readFileSync(f,'utf8')
 const context={window:{},registerPracticeAudio(n,d){context.pack=d}}
 const files=['course.js','book2.js','book3.js','book4.js','study-data.js','listen/catalog.js']
 const [books,db,kana]=runInNewContext(files.map(read).join('\n;\n')+'\n;[[firstBook,secondBook,thirdBook,fourthBook],studyData,kana]',context)
-const logs=[],included=new Set()
+const logs=[],included=new Set(),summary={}
+const digest=b=>createHash('sha256').update(b).digest('base64')
 mkdirSync('offline',{recursive:true})
 for(const [v,book] of books.entries())for(const [i,c] of book.entries()){
  const n=100*(v+1)+i+1,drill='practice-voice/'+n+'.js'
@@ -25,9 +27,15 @@ for(const [v,book] of books.entries())for(const [i,c] of book.entries()){
  for(let p=n===101?12:c.pages[0];p<=c.pages[1];p++)paths.add(folder+p+'.webp')
  for(const p of [c.extraPage,...c.words.map(w=>w[6])])paths.add(folder+p+'.webp')
  for(const f of readdirSync('exercises/'+n))if(f.endsWith('.webp'))paths.add('exercises/'+n+'/'+f)
- const entries=Array.from(paths,file=>[file,statSync(file).size])
- writeFileSync('offline/'+n+'.json',JSON.stringify(entries))
+ const entries=Array.from(paths,file=>{
+  const bytes=readFileSync(file)
+  return [file,bytes.length,digest(bytes)]
+ })
+ const json=JSON.stringify(entries)
+ summary[n]={bytes:entries.reduce((s,x)=>s+x[1],0),count:entries.length,hash:digest(json)}
+ writeFileSync('offline/'+n+'.json',json)
  logs.push([n,entries.length,entries.reduce((s,x)=>s+x[1],0)])
 }
 if(included.size!==Object.keys(context.window.hiyoriListeningFiles).length)throw Error('Missing continuous recordings')
+writeFileSync('offline/volumes.json',JSON.stringify(summary))
 console.log('Lessons, audio groups, size range',logs.length,included.size,logs.sort((a,b)=>a[2]-b[2])[0],logs.at(-1))

@@ -106,7 +106,8 @@ function audioEdit(k,value,urgent=false){
  const r=outstanding||read(user.id)
  audioPatch(r,k,value)
  cache(user.id,r)
- status='待同步';paint()
+ status=navigator.onLine?'待同步':'离线，进度暂存本机';paint()
+ if(!navigator.onLine)return
  // Long playlists need periodic checkpoints even if items change every second.
  const wait=urgent?0:Math.max(0,8000-(Date.now()-lastAudioWrite))
  if(document.hidden&&k==='audioLast'){
@@ -189,7 +190,8 @@ function capture(){
  for(const k of ['speed','gap','mode'])if(k in patch)audioPatch(r,k,patch[k])
  shadow=next
  cache(user.id,r)
- status='待同步';paint();schedule(450)
+ status=navigator.onLine?'待同步':'离线，进度暂存本机';paint()
+ if(navigator.onLine)schedule(450)
  return true
 }
 const timed=(url,options={})=>{
@@ -239,14 +241,15 @@ async function exchange(me,playbackOnly){
 let active=null
 function sync(playbackOnly=false){
  const me=user
- if(!me||!navigator.onLine)return Promise.resolve()
+ if(!me)return Promise.resolve()
+ if(!navigator.onLine){status='离线，进度暂存本机';paint();return Promise.resolve()}
  if(active)return active
  clearTimeout(syncTimer);syncDue=0
  writing=true;status='正在同步…';paint()
  const job=()=>exchange(me,playbackOnly)
  active=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('hiyori-sync-'+me.id,job):job())
  .catch(err=>{
-  if(user===me){status=err.message==='session'?'登录已过期，请重新登录':'网络异常，进度暂存本机';schedule(20000)}
+  if(user===me){status=!navigator.onLine?'离线，进度暂存本机':err.message==='session'?'登录已过期，请重新登录':'网络异常，进度暂存本机';if(navigator.onLine)schedule(20000)}
  }).finally(()=>{
   if(user===me){writing=false;active=null;paint()}
  })
@@ -265,7 +268,7 @@ function changeUser(session,initial=false){
  // Upgrade any unsent preference edits from the previous site version.
  for(const k of ['speed','gap','mode'])if(k in local.pending&&!local.pending[k+'At'])audioPatch(local,k,local.pending[k],true)
  cache(user.id,local)
- status='正在同步…'
+ status=navigator.onLine?'正在同步…':'离线，进度暂存本机'
  const cached={...local.data,...local.pending}
  display(withEntry(unpack(cached)),true)
  acceptAudio(cached)
@@ -421,14 +424,28 @@ window.addEventListener('storage',e=>{
 account={id:()=>user?.id,signedIn:()=>!!user,save:capture,paint,open,audioEdit,flushAudio,applyAfterStop}
 paint()
 if(!cfg||!window.HiyoriAuth)return
+// An expired access token may not refresh until connectivity returns. Keep
+// offline edits scoped to the last session. exchange rechecks the owner.
+if(downloads.offline()){
+ const local=loadJSON(loginKey)
+ if(local?.user?.id&&local.refresh_token)changeUser(local,true)
+}
 auth=new HiyoriAuth.AuthClient({
  url:cfg.url+'/auth/v1',headers:{apikey:cfg.key},storageKey:loginKey,
  persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,fetch:timed
 })
 auth.onAuthStateChange((event,session)=>{
+ if(event==='INITIAL_SESSION'&&!session&&downloads.offline()&&loadJSON(loginKey)?.user?.id===user?.id)return
  if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED'].includes(event))changeUser(session,event==='INITIAL_SESSION')
 })
-window.addEventListener('online',()=>sync())
+window.addEventListener('offline',()=>{if(user){status='离线，进度暂存本机';paint()}})
+async function reconnect(){
+ const me=user
+ if(active)await active
+ if(user===me&&navigator.onLine)sync()
+}
+window.addEventListener('online',reconnect)
+window.addEventListener('hiyori-connected',reconnect)
 window.addEventListener('focus',()=>{if(user&&!document.hidden&&!playing)sync()})
 document.addEventListener('visibilitychange',()=>{
  if(!user)return

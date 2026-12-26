@@ -105,6 +105,7 @@ function sidebar(){
  }).join(''):btn('intro:0','<span class="num">あ</span>假名与发音（一）','lesson')+btn('intro:1','<span class="num">が</span>假名与发音（二）','lesson')
  return btn('unit:'+u,icon('folder',17)+name+icon(open?'up':'down',16),'unit '+(u===uid()?'now':''))+(open?items:'')
  }).join('')
+ downloads.markLessons()
  $('#stats').innerHTML=btn('stats',icon('chart',17)+'学习进度 <span>'+state.done.length+' / 16 课</span>','progress')+`<div class="bar"><div style="width:${state.done.length*6.25}%"></div></div>`
 }
 const rubyKey='hiyori.furigana'
@@ -138,7 +139,8 @@ function rubyControl(){
 function heading(){
  listenTools.card()
  let c=C()
- $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')
+ $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')+downloads.button()
+ downloads.indicators()
  $('#tabs').innerHTML=[0,1,2,5,3,4].map(i=>btn('tab:'+i,icon(symbols[i],19)+tabs[i]+(i<3?`<small>${[c.words,c.text,c.grammar][i].length}</small>`:''),'tab '+(state.tab===i?'active':''))).join('')+btn('done',icon('done')+(has('done',state.id)?'已学完':'标记学完'),'finish '+(has('done',state.id)?'green':''))
 }
 function choices(act,names,current,cls='',prefix='',label='选项'){
@@ -437,7 +439,9 @@ function displayTrack(){
 
 function syncTrack(){
  if(!sequence||preparing||pending!==null||!audio.readyState||audio.ended)return
- const t=audio.currentTime
+ // A seek to a cue boundary may round down by a fraction of a sample.
+ // Use one sample of tolerance when identifying both the word and its pass.
+ const t=audio.currentTime+1/22050
  let i=at
  while(i+1<queue.length&&sequence.points[i+1]<=t)i++
  while(i>0&&sequence.points[i]>t)i--
@@ -677,7 +681,7 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
  }catch{const el=$('#restoreNote');if(el)el.textContent='无法读取，请选择本站导出的进度文件。'}
 }
 function settings(short=false){
- modal(short?'播放设置':'学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放模式${mode()}</div>${listenTools.options()}<button type="button" class="setting cacheLink" data-cache="list">${icon('download',18)}离线课程 <small>下载或管理</small>${icon('right',16)}</button>`+(short?'':`
+ modal(short?'播放设置':'学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放模式${mode()}</div>${listenTools.options()}<button type="button" class="setting cacheLink" data-cache="list">${icon('download',18)}离线下载 <small>按课或按册</small>${icon('right',16)}</button>`+(short?'':`
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
  <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
 }
