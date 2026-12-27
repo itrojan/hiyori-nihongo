@@ -85,7 +85,6 @@ const has=(a,k)=>state[a].includes(k)
 function flip(a,k){if(has(a,k))state[a]=state[a].filter(x=>x!==k);else state[a].push(k);save()}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('on'),2100)}
 function renderHeader(){
- document.title='日语学习 · 新编日语教程 '+titles[volume]+' · '+C().zh
  document.body.dataset.volume=volume
  $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')+choices('volume',titles,volume,'bookChoice','','切换教材')
  $('#menu').innerHTML=icon('menu',23)

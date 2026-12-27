@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="ja-release" content="bf7629db49ed">
-<!-- Previous updater checks app.js?v=bf7629db49ed -->
+<meta name="ja-release" content="48dabf73433b">
+<!-- Previous updater checks app.js?v=48dabf73433b -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fafbf8">
-<link rel="icon" href="icon.svg"><title>日语学习 · 新编日语教程 · 第一至四册</title>
+<link rel="icon" href="icon.svg"><title>日语学习</title>
 
 </head>
 <body><style>
@@ -2939,7 +2939,6 @@ const has=(a,k)=>state[a].includes(k)
 function flip(a,k){if(has(a,k))state[a]=state[a].filter(x=>x!==k);else state[a].push(k);save()}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('on'),2100)}
 function renderHeader(){
- document.title='日语学习 · 新编日语教程 '+titles[volume]+' · '+C().zh
  document.body.dataset.volume=volume
  $('#shelf').innerHTML=titles.map((t,v)=>`<button data-do="volume:${v}" aria-pressed="${v===volume}">${t}</button>`).join('')+choices('volume',titles,volume,'bookChoice','','切换教材')
  $('#menu').innerHTML=icon('menu',23)
