@@ -259,7 +259,7 @@ function changeUser(session,initial=false){
  authSession=session
  const next=session?.user
  if((next?.id||null)===(user?.id||null))return
- closePanel();panel.replaceChildren();favList=[];clearTimeout(syncTimer);syncDue=0;syncedOnce=false;lastAudioWrite=0;lastBeaconAt=0;lastKeepalive='';active=null;outstanding=null;writing=false;needsRefresh=false
+ closePanel();panel.replaceChildren();favList=[];if(typeof lessonPlus!=='undefined')lessonPlus.clear();clearTimeout(syncTimer);syncDue=0;syncedOnce=false;lastAudioWrite=0;lastBeaconAt=0;lastKeepalive='';active=null;outstanding=null;writing=false;needsRefresh=false
  entryView=!!next&&initial&&typeof entryBook!=='undefined'&&typeof entrySource!=='undefined'
  user=next?{id:next.id,name:next.email||'学习者'}:null
  if(!user){status='';display(guest(),true);return}

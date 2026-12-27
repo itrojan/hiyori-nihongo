@@ -967,6 +967,29 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
  .tools:has(.streamSwitch) .hide:has(+.filter){margin-right:42px}
  .tools:has(.streamSwitch) .filter{grid-area:2/3/3/-1;justify-self:end}
 }
+
+/* Focused practice and review controls, shared with the packaged classroom. */
+.lx-tools,.lx-head,.lx-row,.lx-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lx-tools{margin:12px 0}.lx-tools small,.lx-sub,.lx-head,.lx-row small{font-size:13px;color:#527269;line-height:1.6}
+.lx-tools .lx-sub{padding:3px 8px;background:#f4f7f5;border-radius:6px}
+.lx-btn,.lx-inline,.lx-row button{font:inherit;cursor:pointer;color:#195c50;background:none;border:0}
+.lx-btn{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;background:#fff;border:1px solid #cedfd6;font-size:14px;line-height:1.45;font-weight:550;padding:7px 12px;border-radius:9px;min-height:35px;overflow-wrap:anywhere;max-width:100%}
+.lx-btn:hover,.lx-inline:hover{background:#e5f1e9}.lx-btn.selected{background:#176151;color:white;border-color:#176151}.lx-btn:disabled{opacity:.62;cursor:default}
+.lx-card{border:1px solid #d5e7db;border-left:3px solid #36846f;background:#f5f9f4;border-radius:10px;padding:15px 17px;margin:15px 0;line-height:1.78;font-size:15px;overflow-wrap:anywhere}
+.lx-card [lang=en],.lx-card [lang=ja]{font-size:18px;color:#183c32;margin:6px 0}.lx-card mark{color:#125244;background:#fae199;border-radius:4px;padding:0 2px}
+.lx-card .lx-tools:last-child{margin-bottom:0}.lx-card summary,.lx-compare summary{cursor:pointer;color:#24594a;font-weight:550;line-height:1.7}
+.lx-compare{padding:10px 0}.lx-compare .lx-btn{margin:5px 0;width:100%;justify-content:space-between;text-align:left}
+button.lx-inline{display:inline;border-radius:3px;padding:0;line-height:inherit;vertical-align:baseline;color:inherit;text-decoration:underline dotted #8fb3a8;text-underline-offset:4px;white-space:normal}
+.lx-panel{width:min(640px,94vw)}.lx-opts{display:grid;gap:9px;margin:14px 0}.lx-opts .lx-btn{justify-content:flex-start;text-align:left;padding:12px}
+.lx-row{border-bottom:1px solid #deebe4;padding:10px 0;flex-wrap:nowrap}.lx-row>button:nth-child(2){flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}.lx-row small{display:block}.lx-row button.lx-btn{flex:none}
+.lx-input{padding:12px;border:1px solid #b7cdc3;font:inherit;font-size:17px;resize:vertical;border-radius:10px;min-height:99px;width:100%;box-sizing:border-box;background:white;color:#1d382f;display:block;margin:10px 0}
+.lx-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+.lx-clip,.lx-clip audio{display:block;max-width:100%;min-width:0}.lx-clip audio{height:36px;width:250px}.line .lx-tools{margin:7px 0 0}.line .lx-tools .lx-btn{font:500 13px/1.4 -apple-system,"PingFang SC",sans-serif;min-height:32px;padding:5px 10px}
+.lx-opts+.lx-tools,.lx-head{margin-top:10px}
+.lx-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.lx-filters select{font:inherit;font-size:14px;color:#1b574c;background:white;padding:6px;border:1px solid #d3e3db;border-radius:6px}
+@media(max-width:650px){.lx-btn{padding:6px 9px;font-size:13px}.lx-card{padding:12px}.lx-tools{gap:6px}.lx-row{gap:4px}.lx-panel .modalbody{padding:14px}.lx-clip:has(audio){width:100%}}
+
+.quickLesson{max-height:62vh;overflow:auto;background:#fff;padding:22px;border:1px solid #dae6df;border-radius:18px}.quickLesson h2{margin:8px 0}.quickLesson .lx-btn{margin-right:6px}.quickLesson small{color:#527269}.quickLesson+.empty{padding:16px}.quickLesson:empty{display:none}
 </style>
 </head>
 <body>
@@ -979,7 +1002,7 @@ html:not(.hideGuides) .tbPractice :is(.tbSample div,.ppStem,.ppOpt>span,.tbAnswe
 </header>
 <div class="scrim" data-do="menu"></div>
 <aside><div id="sideTitle"></div><div id="catalog"></div><div id="stats"></div></aside>
-<main><div class="wrap"><div id="offlineNote" hidden></div><div id="banner"></div><div id="continueHere" hidden></div><div id="tabs"></div><section id="content"><div class="empty" role="status" id="startup"><span>正在加载课程…</span> <button type="button" class="outline" hidden>重新加载</button></div></section><div id="turn"></div></div></main>
+<main><div class="wrap"><div id="offlineNote" hidden></div><div id="banner"></div><div id="continueHere" hidden></div><div id="tabs"></div><section id="content"><div class="empty" role="status" id="startup"><span>正在载入四册目录、练习和学习进度…</span> <button type="button" class="outline" hidden>重新加载</button></div></section><div id="turn"></div></div></main>
 <div id="player" hidden></div>
 <dialog id="panel"></dialog>
 <div id="toast" role="status"></div>
@@ -8347,8 +8370,8 @@ const crossPlayer=(()=>{
 const downloads=(()=>{
  // Keep the existing per-lesson stores so a book can reuse older downloads,
  // and removing one book never touches the user's progress or other books.
- const prefix='hiyori-lesson-19-',shell='hiyori-base-24',previous=['hiyori-base-19','hiyori-base-20','hiyori-base-21','hiyori-base-22','hiyori-base-23']
- const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=sync24'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-26',previous=['hiyori-base-24','hiyori-base-19','hiyori-base-20','hiyori-base-21','hiyori-base-22','hiyori-base-23']
+ const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=learn26'
  const size=n=>n&&n<1000000?Math.ceil(n/1000)+' KB':(n/1000000).toFixed(1)+' MB'
  const volumeOf=n=>Math.floor(n/100)-1
  const label=n=>titles[volumeOf(n)]+(n%100?' · 第 '+pad(n%100)+' 课':'全册')
@@ -8518,15 +8541,15 @@ const downloads=(()=>{
   const c=await caches.open(shell)
   const record=await read(c)
   if(record?.complete&&(await c.keys()).length===record.count){ready=true;return}
-  const home=await get('index.html?v=sync24',signal)
+  const home=await get('index.html?v=learn26',signal)
   const html=await home.text()
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=sync24')||!scripts.includes('offline.js?v=sync24'))throw Error('version')
-  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=sync24',summaryPath,
-   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=sync24']
+  if(!scripts.includes('app.js?v=learn26')||!scripts.includes('offline.js?v=learn26'))throw Error('version')
+  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=learn26',summaryPath,
+   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=learn26']
   let bytes=home.size
   await pool(paths,async path=>{
-   const blob=await get(path==='practice.html'?'practice.html?v=sync24':path,signal)
+   const blob=await get(path==='practice.html'?'practice.html?v=learn26':path,signal)
    if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-24'))throw Error('version')
    if(path===summaryPath)JSON.parse(await blob.text())
    await c.put(path,new Response(blob));bytes+=blob.size
@@ -8546,7 +8569,7 @@ const downloads=(()=>{
   const item=summary[n]
   job.current=n
   progress()
-  const blob=await get('offline/'+n+'.json?v=sync24',signal)
+  const blob=await get('offline/'+n+'.json?v=learn26',signal)
   if(await digest(blob)!==item.hash)throw Error('version')
   const manifest=JSON.parse(await blob.text())
   if(manifest.length!==item.count||manifest.some(([path])=>!/^(voice|listen|practice-voice|pages[234]?|exercises)\/[\w/-]+\.(m4a|js|webp)$/.test(path)))throw Error('version')
@@ -8875,7 +8898,7 @@ function entry(i){
 }
 function bar(){
  if(!db)return ''
- return `<div class="sx-bar">${button('today',icon('time',16)+'今日复习 <b data-count="due">'+dueKeys().length+'</b>')+button('library',icon('star',16)+'例句收藏 <b data-count="saved">'+ids().filter(k=>get(k,'e')).length+'</b>')+button('train',icon('quiz',16)+'例句挖空')+button('all',icon('play',13)+'播放例句')}</div>`
+ return `<div class="sx-bar">${button('today',icon('time',16)+'今日复习 <b data-count="due">'+dueKeys().length+'</b>')+button('library',icon('star',16)+'例句收藏 <b data-count="saved">'+ids().filter(k=>get(k,'e')).length+'</b>')+button('train',icon('quiz',16)+'例句挖空')+button('all',icon('play',13)+'播放例句')+lessonPlus.act('group:phrases','常用搭配')}</div>`
 }
 function paint(){
  for(const el of $$('.sx-box')){
@@ -8942,7 +8965,7 @@ function today(){
  <p>${due.length?'先练到期词，每组最多 20 个。':scheduled.length?'今天的到期词已完成。'+left:'从本课选 10 个词开始。'}答对后按 1、2、4、7、15、30、60 天的间隔安排，答错的词当天再练。</p>
  <div class="sx-controls">${due.length?button('due','复习到期词','primary'):''}${newKeys.length?button('fresh','学本课新词 · '+Math.min(10,newKeys.length),'outline'):''}${button('train','练习当前词表','outline')}</div>
  <h4>未来七天</h4><div class="sx-week">${intervals.map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i+1);return `<div><small>${d.getMonth()+1}/${d.getDate()}</small><strong>${next.filter(q=>q===day()+i+1).length}</strong></div>`}).join('')}</div>
- <p>做例句挖空题即可加入计划。复习结果独立记录，保留原有「已掌握」标记。${account?.signedIn()?'按账号同步。':'当前为游客，登录后可以合并进度。'}</p>`)
+ <p>闪卡、单词测验和例句挖空都会安排下次复习。复习结果独立记录，保留原有「已掌握」标记。${account?.signedIn()?'按账号同步。':'当前为游客，登录后可以合并进度。'}</p>`)
 }
 
 // Related grammar points link back to full lessons and their original example audio.
@@ -9026,10 +9049,11 @@ function pick(i){
  updateCount()
  if(gram)body()
 }
-function search(q,norm){
+function search(q,norm,fv){
  if(!db)return ''
  const hits=[]
  for(const n of Object.keys(db.words)){
+  if(fv!==""&&Math.floor(+n/100)!==+fv+1)continue
   for(let i=0;i<db.words[n].length;i++){
    const d=data(n+'-'+i)
    if(!norm(d.t+' '+d.z).includes(q))continue
@@ -9039,7 +9063,7 @@ function search(q,norm){
  }
  return hits.join('')
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-study]')
  if(!db||!b)return
  const [op,k]=b.dataset.study.split(':')
@@ -9089,7 +9113,206 @@ document.addEventListener('click',e=>{
  case 'retry':if(run)return begin(run.bad,run.kind);return
  }
 })
-return {exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+return {id,rate,data,play,card,begin,dueKeys,library,exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+})()
+
+// Lesson practice uses the same scoped work entries as the textbook exercises.
+const lessonPlus=(()=>{
+ let blind=false,rec=null,request=0,records=new Map(),list=[],type='favs',book=-1,dict=[],pos=0
+ const act=(op,label,on=false)=>`<button type="button" data-ja="${op}" class="lx-btn${on?' selected':''}">${label}</button>`
+ const bar=s=>'<div class="lx-tools">'+s+'</div>'
+ const title=o=>titles[o.v]+' · 第 '+(o.l+1)+' 课'
+ const slot=(v,l,i)=>[v,l,i].join('.')
+ const current=i=>slot(volume,state.id,i)
+ const lessonKey=o=>(100*(o.v+1)+o.l+1)+'-'+o.i
+ const media=()=>rec?.state==='recording'
+ const hidden=()=>blind&&state.tab===1&&!queue[at]?.[2]
+ function lineTools(){
+  return bar(act('blind',blind?'显示原句':'盲听',blind)+act('write','整句听写')+act('wrong','听写错句')+'<small>录音仅在本课临时回放，切课后清除</small>')
+ }
+ function recordBar(i){
+  return bar(act('mic:'+i,'录音跟读')+act('single:'+i,'只听原句')+'<span class="lx-clip" id="clip'+i+'"></span>')
+ }
+ function drawClip(i){
+  const a=records.get(current(i)),el=$('#clip'+i)
+  if(!el||!a)return
+  el.innerHTML='<audio controls preload="metadata" aria-label="我的跟读录音"></audio>'
+  const player=el.querySelector('audio')
+  player.src=a;player.onplay=()=>{stop();silence(player)}
+ }
+ function silence(except){for(const el of $$('.lx-clip audio'))if(el!==except)el.pause()}
+ function endRec(discard=false){
+  if(discard)request++
+  const old=rec;rec=null
+  if(old){if(old.state==='recording')old.stop();old.stream.getTracks().forEach(t=>t.stop())}
+  for(const b of $$('[data-ja^="mic:"]')){b.textContent='录音跟读';b.classList.remove('selected')}
+ }
+ function clear(){
+  endRec(true);silence()
+  for(const url of records.values())URL.revokeObjectURL(url)
+  records.clear();blind=false
+ }
+ async function mic(i,b){
+  if(media()&&b.classList.contains('selected'))return endRec()
+  endRec(true);silence();stop()
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('当前环境不能录音，请检查麦克风权限')
+  const token=++request,k=current(i)
+  let stream
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(token!==request||!b.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+   const r=rec=new MediaRecorder(stream),parts=[]
+   r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+   r.onstop=()=>{
+    stream.getTracks().forEach(t=>t.stop())
+    if(rec===r)endRec()
+    if(token!==request||!parts.length||current(i)!==k)return
+    if(records.has(k))URL.revokeObjectURL(records.get(k))
+    records.set(k,URL.createObjectURL(new Blob(parts,{type:r.mimeType||parts[0].type})))
+    drawClip(i)
+   }
+   r.onerror=()=>{if(rec===r){endRec(true);toast('录音中断，请重新录音')}}
+   r.start();b.classList.add('selected');b.textContent='结束录音'
+   setTimeout(()=>{if(rec===r)endRec()},90000)
+  }catch{stream?.getTracks().forEach(t=>t.stop());if(token===request){endRec(true);toast('录音未开启，请检查麦克风权限')}}
+ }
+ function normal(s){
+  return String(s).normalize('NFKC').replace(/[\s、。，,.「」“”？！!?・『』：:〜~…（）()]/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
+ }
+ function matches(s,pairs,input){
+  let cursor=0,reach=new Set([0]);const answer=normal(input)
+  const step=options=>{
+   const next=new Set()
+   for(const p of reach)for(const word of options){const v=normal(word);if(answer.startsWith(v,p))next.add(p+v.length)}
+   reach=next
+  }
+  for(const [w,k] of pairs||[]){
+   const n=s.indexOf(w,cursor);if(n<0)continue
+   step([s.slice(cursor,n)]);step([w,k]);cursor=n+w.length
+  }
+  step([s.slice(cursor)])
+  return !!answer&&reach.has(answer.length)
+ }
+ const val=(o,prefix)=>states[o.v].work[o.l+'-'+prefix+o.i]
+ function put(o,prefix,t){const w=states[o.v].work,k=o.l+'-'+prefix+o.i;if(t)w[k]=t;else delete w[k];save()}
+ const sentences=()=>books.flatMap((b,v)=>b.flatMap((c,l)=>c.text.map((_,i)=>({v,l,i}))))
+ function write(wrong){
+  dict=wrong?sentences().filter(o=>val(o,'dict')==='0'):sections().map(o=>({v:volume,l:state.id,i:o.num}))
+  if(!dict.length)return toast('暂时没有需要重练的听写句子')
+  pos=wrong?0:Math.max(0,dict.findIndex(o=>!val(o,'dict')||val(o,'draft')));draw()
+ }
+ function draw(show=false){
+  stop()
+  const o=dict[pos],c=books[o.v][o.l],row=c.text[o.i],s=val(o,'draft')||''
+  modal('整句听写',`<div class="lx-head">${title(o)} · 第 ${o.i+1} 句　${pos+1} / ${dict.length}</div>${bar(act('read','▶ 听原句',true)+act('loop','循环播放')+act('stop','停止'))}<label>听录音输入日文，可用汉字或注音对应的假名<textarea id="dictInput" class="lx-input" maxlength="480" lang="ja" placeholder="入力してください">${wbEsc(s)}</textarea></label>
+  ${bar(act('verify','核对答案',true)+act('reveal','查看原句'))}
+  <div id="dictResult" role="status"></div>${bar((pos?act('back','上一句'):'')+act('forth',pos+1===dict.length?'本组小结':'下一句'))}`,'sx-panel')
+  $('#dictInput').oninput=e=>{put(o,'draft',e.target.value);$('#dictResult').replaceChildren()}
+  $('#dictInput').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();check(false)}}
+  if(show)check(true)
+ }
+ function check(reveal){
+  const o=dict[pos],c=books[o.v][o.l],row=c.text[o.i],input=$('#dictInput').value
+  if(!reveal&&!input.trim())return toast('请先输入听到的句子')
+  const ok=!reveal&&matches(row[1],c.furigana?.[o.i],input)
+  if(!reveal){put(o,'dict',ok?'1':'0');if(ok)put(o,'draft','')}
+  $('#dictResult').innerHTML=`<div class="lx-card"><b>${reveal?'对照原句':ok?'回答正确':'请对照原句核对'}</b><p lang="ja">${withKana(row[1],c.furigana?.[o.i])}</p>${wbEsc(row[2])}${bar(act('ok','自评掌握')+act('miss','加入错句'))}</div>`
+ }
+ function read(loop=false){
+  const o=dict[pos],src=books[o.v][o.l].text[o.i][3]
+  if(loop)start([['听写练习',src,{repeat:true,example:null}]],0,false,true)
+  else one('听写练习',src)
+ }
+ function collection(t=type,v=book){
+  type=t;book=v
+  const words=bookWords.flatMap((b,v)=>b.map(o=>({...o,v}))).filter(o=>book<0||o.v===book)
+  const keys=['favs','wrong','due','phrases','grammar','dict']
+  const nav=bar(keys.map((k,i)=>act('group:'+k,['收藏词','错题词','到期复习','常用搭配','语法错题','听写错句'][i],k===type)).join(''))+bar(['全部四册',...titles].map((name,i)=>act('book:'+(i-1),name,book===i-1)).join('')+act('examples','例句收藏'))
+  if(t==='grammar'||t==='dict'){
+   list=books.flatMap((b,v)=>b.flatMap((c,l)=>(t==='grammar'?c.grammar:c.text).map((r,i)=>({v,l,i,r})))).filter(o=>(v<0||o.v===v)&&val(o,t==='grammar'?'g':'dict')==='0')
+   return modal('复习本',nav+(list.length?act('groupPractice','集中重练',true):'<p>这个范围暂无错题</p>')+list.map((o,i)=>act('error:'+i,title(o)+'　'+wbEsc(o.r[t==='grammar'?0:2]))).join(''),'lx-panel')
+  }
+  const due=new Set(study.dueKeys())
+  list=words.filter(o=>t==='due'?due.has(lessonKey(o)):t==='phrases'?study.data(lessonKey(o)).phrase:states[o.v][t].includes(o.key))
+  const html=list.map((o,i)=>`<div class="lx-row">${act('pron:'+i,icon('audio',16)+'<span class="lx-sr">发音</span>')}<button data-ja="locate:${i}"><b lang="ja">${wbEsc(t==='phrases'?study.data(lessonKey(o)).phrase:o.w[0])}</b>　${wbEsc(o.w[4])}<small>${title(o)}</small></button>${t==='favs'?act('remove:'+i,'移除'):act('look:'+i,'例句')}</div>`).join('')
+  modal('复习本',nav+'<div class="lx-head">共 '+list.length+' 项</div>'+(list.length?bar(act('playlist','全部播放',true)+act('groupPractice','挖空练习 · 最多 20 题'))+html:'<p>这个范围暂无记录</p>'),'lx-panel')
+ }
+ function stats(){
+  const total=k=>states.reduce((n,s)=>n+s[k].length,0)
+  const summary=`<div class="lx-card">四册合计　学完 ${total('done')} / 64 课　掌握 ${total('known')} / ${bookWords.flat().length} 词${bar(act('group:due','到期复习 · '+study.dueKeys().length)+act('group:wrong','错题词 · '+total('wrong')))}</div>`
+  modal('学习进度',summary+states.map((s,v)=>`<details class="lx-compare" ${volume===v?'open':''}><summary>${titles[v]}　${s.done.length} / 16 课　收藏 ${s.favs.length}　错词 ${s.wrong.length}</summary><p>掌握 ${s.known.length} / ${bookWords[v].length} 词</p>${books[v].map((c,l)=>btn('jump:'+v+':'+l+':0:',pad(l+1)+'　'+c.zh+'<small>'+s.known.filter(k=>k.startsWith(l+'-')).length+'/'+c.words.length+' 词</small>'+(s.done.includes(l)?icon('done',17):''),'setting')).join('')}</details>`).join(''),'lx-panel')
+ }
+ function transport(cmd){
+  if(media())return
+  if(cmd==='stop')return stop()
+  if(cmd==='toggle'){
+   if(queue.length)return pause()
+   if(state.tab<=2)return crossPlayer.playAll()
+   return toast('请先选择单词、课文或语法')
+  }
+  if(queue.length)return moveTrack(cmd==='prev'?-1:1)
+ }
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.repeat||e.isComposing||e.keyCode===229||e.target.closest('input,textarea,select,[contenteditable]'))return
+  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&!e.altKey&&!panel.open){
+   const cmd=({KeyP:'toggle',ArrowLeft:'prev',ArrowRight:'next'})[e.code]
+   if(cmd){e.preventDefault();transport(cmd)}return
+  }
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^[1-4]$/.test(e.key))return
+  const opt=panel.open?panel.querySelectorAll('.sx-options button'):state.tab===4?$$('.answers button'):state.tab===5?$$('.pp .ppOpt:not(:disabled)'):[]
+  opt[+e.key-1]?.click()
+ })
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ja]');if(!b)return
+  const [op,x]=b.dataset.ja.split(':'),i=Number(x),o=list[i]
+  switch(op){
+   case 'show':{const row=C().text[i];b.outerHTML='<span lang="ja">'+withKana(row[1],C().furigana?.[i])+'</span><div class="sub">'+wbEsc(row[2])+'</div>';return}
+   case 'update':{
+    if(queue.length||media())return toast('请先停止播放或录音')
+    if(b.dataset.refresh){location.reload();return}
+    b.disabled=true
+    try{const res=await fetch('index.html?t='+Date.now(),{cache:'no-store',headers:{'X-Hiyori-Download':'1'}});if(!res.ok)throw Error()
+     const version=(await res.text()).match(/app[.]js[?]v=([a-z0-9]+)/i)?.[1]
+     if(!version)throw Error()
+     if(version==='learn26')b.textContent='已是最新版本'
+     else{b.dataset.refresh=1;b.textContent='刷新更新'}
+    }catch{b.textContent='暂时无法检查，请重试'}finally{b.disabled=false}return
+   }
+   case 'mic':return mic(i,b)
+   case 'single':return one('原句',C().text[i][3])
+   case 'blind':blind=!blind;body();updatePlayer();return
+   case 'write':case 'wrong':return write(op==='wrong')
+   case 'read':case 'loop':return read(op==='loop')
+   case 'stop':return stop()
+   case 'verify':case 'reveal':return check(op==='reveal')
+   case 'ok':case 'miss':put(dict[pos],'dict',op==='ok'?'1':'0');put(dict[pos],'draft','');return draw()
+   case 'back':pos--;return draw()
+   case 'forth':
+    if(++pos<dict.length)return draw()
+    stop()
+    return modal('本组小结',`<p>已掌握 ${dict.filter(t=>val(t,'dict')==='1').length} / ${dict.length} 句</p>`+bar(act('wrong','重练听写错句')+act('write','回到本课')),'sx-panel')
+   case 'group':stop();return collection(x,b.closest('.lx-panel')?book:-1)
+   case 'book':stop();return collection(type,i)
+   case 'examples':return study.library()
+   case 'locate':return switchBook(o.v,o.l,0,'w'+o.i)
+   case 'look':return study.card(lessonKey(o))
+   case 'remove':states[o.v].favs=states[o.v].favs.filter(k=>k!==o.key);save();body();return collection()
+   case 'pron':return type==='phrases'?study.play(lessonKey(o)):one('',o.w[5])
+   case 'playlist':{
+    const q=list.map(o=>type==='phrases'?(()=>{const d=study.data(lessonKey(o));return [d.t,d.a,{example:d.key}]})():[o.w[0],o.w[5],true])
+    closePanel();return start(q,0,true)
+   }
+   case 'error':case 'groupPractice':{
+    const subset=o?[o]:list.slice(0,20)
+    if(type==='dict'){dict=subset;pos=0;return draw()}
+    return study.begin(subset.map(lessonKey),type==='grammar'?'grammar':'gap')
+   }
+  }
+ })
+ window.addEventListener('pagehide',()=>endRec(true))
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)endRec()})
+ return {lineTools,recordBar,matches,hidden,media,clear,stats,collection,drawClip,act,transport,
+   mask:()=>blind,stopMic:()=>{if(rec)endRec();silence()}}
 })()
 
 </script>
@@ -9233,6 +9456,7 @@ function rubyControl(){
  return `<button type="button" class="rubySwitch" data-do="ruby" role="switch" aria-checked="${showRuby}" aria-label="假名注音">假名注音<i aria-hidden="true"></i></button>`
 }
 function heading(){
+ try{localStorage.setItem('hiyori.fastLesson',JSON.stringify({v:volume,l:state.id}))}catch{}
  listenTools.card()
  let c=C()
  $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')+downloads.button()
@@ -9308,9 +9532,9 @@ function texts(){
  const title=volume?`<div class="sections" role="group" aria-label="课文播放范围">${['全部','短文','会话'].map((v,i)=>`<button data-do="passage:${i}" aria-pressed="${i===passage}">${v}</button>`).join('')}</div>`:icon('chat',17)+C().scene
  const pg=readingPage()-(volume?21:9)
  const heading=`<div class="scene readingBar">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small>${study.toggle()+rubyControl()}</div>`
- return tools()+heading+note+current.map(({row:[name,ja,zh],num},i)=>{
+ return tools()+heading+lessonPlus.lineTools()+note+current.map(({row:[name,ja,zh],num},i)=>{
  const start=volume&&name!=='课文'&&(i?current[i-1].row[0]==='课文':volume>=2)
- return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line${showRuby?' annotated':''}" data-track="${i}" id="t${num}">${speak(i)}<b lang="ja">${name==='课文'?'短文 '+pad(num+1):withKana(name,speakerKana[name])}</b><div>${study.text(ja,num,i)}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
+ return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line${showRuby?' annotated':''}" data-track="${i}" id="t${num}">${speak(i)}<b lang="ja">${name==='课文'?'短文 '+pad(num+1):withKana(name,speakerKana[name])}</b><div>${lessonPlus.mask()?lessonPlus.act('show:'+num,'显示本句'):study.text(ja,num,i)+'<div class="sub">'+(state.hide?btn('reveal',zh,'conceal','显示译文'):zh)+'</div>'}${lessonPlus.recordBar(num)}</div></article>`
  }).join('')
 }
 function grammar(){
@@ -9320,11 +9544,14 @@ function render(){
  sidebar();heading();body()
 }
 function body(){
+ lessonPlus.stopMic()
  $('#content').innerHTML=[words,texts,grammar,flash,test,worksheet][state.tab]()
+ if(state.tab===1)sections().forEach(o=>lessonPlus.drawClip(o.num))
  $('#turn').innerHTML=(state.id>0?btn('lesson:'+(state.id-1),icon('left',15)+'上一课'):'')+'<div class="spacer"></div>'+(state.id<15?btn('lesson:'+(state.id+1),'下一课'+icon('right',15)):btn('stats','学习进度'+icon('chart',15)))
  highlight()
 }
 function go(id,tab=0,target=''){
+ lessonPlus.clear()
  closePanel();stop();study.reset();state.id=id;state.tab=tab;filter=0;passage=0
  wordScope=target.startsWith('w')?wordSource(C(),Number(target.slice(1))):0
  if(wordScope===1)wordScope=0
@@ -9464,14 +9691,14 @@ function updatePlayer(){
  const drill=queue[at][2]?.drill
  $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${lessonPlus.hidden()?'盲听中':drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
  if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
 }
 function start(q,i=0,multi=false,silent=false,turn=0,offset=0,origin=state.id){
- if(!q.length)return toast('当前没有可播放的内容')
+ lessonPlus.stopMic();if(!q.length)return toast('当前没有可播放的内容')
  stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;crossPlayer.begin(origin);listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
@@ -9753,6 +9980,7 @@ const panel=$('#panel')
 let page=0,range=[],zoom=1,favList=[],introId=0
 function closePanel(){if(panel.open){panel.close();if(overlaySound||['collection','intro','sx-panel'].includes(panel.className))stop()}}
 function modal(name,content,cls=''){
+ lessonPlus.stopMic()
  panel.className=cls
  panel.innerHTML=`<div class="modalhead"><h3>${name}</h3>${ib('close','close','关闭','',22)}</div><div class="modalbody">${content}</div>`
  if(!panel.open)panel.showModal()
@@ -9804,38 +10032,32 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(short=false){
  modal(short?'播放设置':'学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放模式${mode()}</div>${listenTools.options()}<button type="button" class="setting cacheLink" data-cache="list">${icon('download',18)}离线下载 <small>按课或按册</small>${icon('right',16)}</button>`+(short?'':`
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
+ <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>空格暂停或继续，⌘ ⇧ P 控制播放，⌘ ⇧ ← 或 → 切换条目，数字 1 至 4 选择答案。</p>${window.__TAURI_INTERNALS__?'':'<div class="setting">网站版本 <button type="button" class="lx-btn" data-ja="update">检查更新</button></div>'}<p><a href="https://en.tabsix.com/" target="_blank" rel="noopener">英语学习 ↗</a>　账号共用，两种语言的学习进度分开保存。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
 }
 function search(){
- modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
- $('#query').focus();$('#query').oninput=hits;hits()
+ modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div class="lx-filters"><select aria-label="搜索册次" id="findBook"><option value="">全部四册</option><option value="0">第一册</option><option value="1">第二册</option><option value="2">第三册</option><option value="3">第四册</option></select><select id="findType" aria-label="搜索内容"><option value="">全部类型</option><option value="title">课名</option><option value="0">单词</option><option value="1">课文</option><option value="2">语法</option><option value="ex">例句</option></select></div><div id="hits"></div>')
+ $('#findBook').onchange=hits;$('#findType').onchange=hits;$('#query').focus();$('#query').oninput=hits;hits()
 }
 function hits(){
  const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
  let q=norm($('#query').value)
  if(!q){$('#hits').innerHTML='<p>可以搜索四册共 64 课的课名、单词、课文、语法和例句。</p>';return}
- let results=[]
+ const fv=$('#findBook').value,ft=$('#findType').value,num=Number(q.match(/^(?:第)?(\d{1,2})(?:课|課)?$/)?.[1])
+ let results=[],matches=[]
  for(const v of [volume,...books.keys()].filter((v,i)=>!i||v!==volume))for(let [i,c] of books[v].entries()){
- const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[wordSource(c,Number(target.slice(1)))]:tabs[t]):'课名')+'</small>'+txt,'hit'))
- if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
+ if(fv!==''&&+fv!==v)continue
+ const add=(t,txt,target='')=>{if(ft&&ft!==(target?String(t):'title'))return;(target?results:matches).push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[wordSource(c,Number(target.slice(1)))]:tabs[t]):'课名')+'</small>'+txt,'hit'))}
+ if(num===i+1||norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
  if(v>=2&&norm(c.scene).includes(q))add(1,'会话 · '+c.scene,'t'+c.text.findIndex(t=>t[0]!=='课文'))
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
  let txt=t===0?o.slice(0,2).join(' ')+'　'+typeText(o)+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
  if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
  }))
  }
- $('#hits').innerHTML=(results.join('')+study.search(q,norm))||'<p>没有找到匹配的内容。</p>'
+ $('#hits').innerHTML=(matches.join('')+results.join('')+(!ft||ft==='ex'?study.search(q,norm,fv):''))||'<p>没有找到匹配的内容。</p>'
 }
-function favorites(){
- favList=all.filter(o=>has('favs',o.key))
- let scroll=$('.modalbody')?.scrollTop||0
- modal(titles[volume]+'收藏 · '+favList.length,'<div class="sx-bar"><button data-study="library">例句收藏</button><button data-study="today">今日复习</button></div>'+(favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+typeText(w)+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>'),'collection')
- $('.modalbody').scrollTop=scroll
-}
-function stats(){
- modal(titles[volume]+'学习进度',`<p>学完 ${state.done.length} / 16 课　掌握 ${state.known.length} / ${all.length} 词　错题 ${state.wrong.length} 个</p>${course.map((c,i)=>btn('lesson:'+i,pad(i+1)+'　'+c.zh+'<small>'+state.known.filter(k=>k.startsWith(i+'-')).length+'/'+c.words.length+' 词</small>'+(has('done',i)?icon('done',17):''),'setting')).join('')}`)
-}
-
+function favorites(){return lessonPlus.collection('favs',-1)}
+function stats(){return lessonPlus.stats()}
 function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
@@ -9844,6 +10066,7 @@ document.addEventListener('change',e=>{
  if(x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
+ if(x.closest('.lx-filters'))return
  if(a==='volume')return switchBook(i)
  if(['mode','speed','gap','copies','sleep'].includes(a)){
   syncTrack()
@@ -9974,6 +10197,7 @@ document.addEventListener('click',e=>{
  if(['master','review'].includes(a)){
  let k=deck[idx].key
  if(has('known',k)!==(a==='master'))flip('known',k)
+ study.rate(study.id(deck[idx].i),a==='master')
  if(a==='review'&&deck.length>1){deck.push(deck.splice(idx,1)[0]);idx--}
  toast(a==='master'?'已掌握':'已移到卡组末尾')
  }
@@ -9983,6 +10207,7 @@ document.addEventListener('click',e=>{
  quiz.choice=i;let o=deck[idx],ok=quiz.options[i]===o.w[4]
  if(ok)quiz.score++;else quiz.missed.push(o)
  if(has('wrong',o.key)===ok)flip('wrong',o.key)
+ study.rate(study.id(o.i),ok)
  break}
  case 'nextQuiz':idx++;setupQuestion();listenQuestion();break
  case 'restart':resetPractice();listenQuestion();break
@@ -9992,6 +10217,7 @@ document.addEventListener('click',e=>{
 })
 panel.oncancel=e=>{e.preventDefault();closePanel()}
 document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closePanel();search();return}
  if(e.key==='Escape'&&!panel.open){document.body.classList.remove('navopen');stop()}
  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
@@ -10004,6 +10230,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 function cleanWork(raw){
  const out={}
  for(const [k,v] of Object.entries(raw||{})){
+  if(typeof v==='string' && /^(?:[0-9]|1[0-5])-(?:dict|draft)\d{1,3}$/.test(k)&&v.length<=480&&v){out[k]=v;continue}
   if(typeof v==='string'&&/^(?:[0-9]|1[0-5])-(?:[er]\d{1,3}|g\d{1,2})$/.test(k)){
    const field=k.split('-')[1][0]
    if((field==='r'&&/^\d{1,6}\.[0-8]$/.test(v))||(field==='e'&&v==='1')||(field==='g'&&/^[01]$/.test(v)))out[k]=v
@@ -10723,11 +10950,57 @@ async function loadScript(src){
  return false
 }
 async function accountScripts(){
- const script=name=>loadScript(name+'.js?v='+(name==='account'?'sync24':'plus9'))
+ const script=name=>loadScript(name+'.js?v='+(name==='account'?'learn26':'plus9'))
  const ok=await Promise.all([window.HiyoriAuth||script('auth-sdk'),window.HIYORI_BACKEND||script('cloud')])
  if(ok.every(Boolean)&&window.HiyoriAuth&&window.HIYORI_BACKEND&&await script('account'))return
  toast('账号服务加载失败，点头像重试。当前为游客模式')
 }
+// The first view only reads the lesson pointer. It never saves empty book state.
+function firstView(status,urls){
+ const fast=document.createElement('section')
+ fast.className='quickLesson'
+ status.before(fast)
+ let volume=0,l=0,player=null,showText=false
+ try{
+  const key=JSON.parse(localStorage.getItem('hiyori.fastLesson'))
+  if(key&&Number.isInteger(key.v)&&key.v>=0&&key.v<4&&Number.isInteger(key.l)&&key.l>=0&&key.l<16){volume=key.v;l=key.l}
+ }catch{}
+ const defaults=/*EARLY*/[{"ja":"わたしは 留学生です","zh":"我是留学生","words":[["わたし","",null,null,"我","243e3701044e2e91"],["留学生","りゅうがくせい",null,null,"留学生","8e273b2f8d010c9a"],["王","おう",null,null,"王（姓氏）","a506d9874d902a42"],["～さん","",null,null,"对人的尊称","93663a351728650f"],["中国人","ちゅうごくじん",null,null,"中国人","39397bf9df15bf6a"],["佐藤","さとう",null,null,"佐藤（姓氏）","1694cdcfb1452288"],["先生","せんせい",null,null,"老师","46039d5d38c5afbe"],["李","り",null,null,"李（姓氏）","1828fe931380bc20"],["大学生","だいがくせい",null,null,"大学生","7ce6becdf6fb8e85"],["はい","",null,null,"是，是的","8f90d85ec13a0b1b"],["そうです","",null,null,"是这样，是那样","d9fdaa680c822802"],["いいえ","",null,null,"不，不是","f6c3fe0ba20325cb"],["違います","ちがいます",null,null,"不是","cdc1c1bfa0fa5f6e"],["ダニエル","",null,null,"丹尼尔（人名）","6a4f851f66e20ea4"],["木村","きむら",null,null,"木村（姓氏）","09968e0b32bea1ca"],["鈴木","すずき",null,null,"铃木（姓氏）","1295760d05b53e24"],["先輩","せんぱい",null,null,"前辈，学长","107a6f9c3fa32a93"],["小野","おの",null,null,"小野（姓氏）","e21c1adac4d0117d"],["友だち","ともだち",null,null,"朋友","84ce8fc8ed03149f"],["こんにちは","",null,null,"你好","cb109e614e07d4dd"],["王小華","おうしょうか",null,null,"王小华（人名）","5577f15f4b756081"],["あっ","",null,null,"啊，呀（表示吃惊、感叹等）","jw0162b673847ad1"],["こちら","",null,null,"这，这位；这里","61bbcd45b0e77ccb"],["キム","",null,null,"金（姓氏）","425e4f01400e3148"],["ルームメート","",null,null,"室友","a23c2d99644f45a3"],["はじめまして","",null,null,"初次见面","1a7b00c2059a05e6"],["どうぞ","",null,null,"请","23099c90edfc1e75"],["よろしくお願いします","よろしくおねがいします",null,null,"请多关照，请多指教","1ed1bd2cc6cee84d"],["キム・ソナ","",null,null,"金萱儿（人名）","818650c7488d9ada"],["こちらこそ","",null,null,"哪里哪里（我才要请您……）","b258aaad3a528360"],["あ","",null,null,"啊","dc5a4d3d82f7e157"],["韓国人","かんこくじん",null,null,"韩国人","f4cb8987784e18a2"],["僕","ぼく",null,null,"我（男性用）","68656e69c3e1aa73"],["イギリス人","イギリスじん",null,null,"英国人","ee79cadd53a2b13b"],["交換留学生","こうかんりゅうがくせい",null,null,"交换留学生","8956bb6242d70548"],["日本人","にほんじん",null,null,"日本人","d8ac485ab30cc99e"],["学生","がくせい",null,null,"学生","406a135f68370b42"],["新入生","しんにゅうせい",null,null,"新生","92a1db98bca05fe8"],["本","ほん",null,null,"书，书籍","d2815033823ea835"],["日本語","にほんご",null,null,"日语","36be6cf3ee18edb9"],["辞書","じしょ",null,null,"字典，词典，辞典","4f1abe76fbd9eaa9"],["商社","しょうしゃ",null,null,"商社，贸易公司","b45d841582a1a487"],["社員","しゃいん",null,null,"员工","7ca66acb3f3a28fd"],["田中","たなか",null,null,"田中（姓氏）","34be68cbbc30848c"],["会社員","かいしゃいん",null,null,"公司职员","a7cebf3113c2c5bc"],["アメリカ人","アメリカじん",null,null,"美国人","7b9807be3d6e9a50"],["スポーツ","",null,null,"运动；体育项目","2a57111faca2f6f9"],["選手","せんしゅ",null,null,"选手；运动员","4d4ab1bdd1e38d2c"],["新入社員","しんにゅうしゃいん",null,null,"新员工","4456beaa0b9de990"],["ジョン","",null,null,"约翰（人名）","656831f357a4b78a"],["マリア","",null,null,"玛利亚（人名）","8f516db331582ce7"],["林","はやし",null,null,"林（姓氏）","794cb8ffc2242067"],["クラスメート","",null,null,"同班同学","79a592951e10e876"],["上司","じょうし",null,null,"上司，上级","7fbddd357413a170"],["大学","だいがく",null,null,"大学","fd005837303d803a"]],"text":[["鈴木","王さん、こんにちは。","小王，你好。","2d7f5281949649f5"],["王小華","あっ、鈴木さん、こんにちは。","啊，铃木，你好。","2bfe980ff9392518"],["鈴木","こちらはキムさんとダニエルさんです。","这两位是小金和丹尼尔。","cd5be1de8a13c7bc"],["鈴木","キムさんは王さんのルームメートです。","小金是你的室友。","d9346baac6a4d7f6"],["王小華","キムさん、ダニエルさん、はじめまして、わたしは王小華です。","小金、丹尼尔，初次见面，我叫王小华。","8ad5a191636aebe8"],["王小華","どうぞよろしくお願いします。","请多关照。","f314a3ca872805d6"],["キム","はじめまして、キム・ソナです。","初次见面，我叫金萱儿。","ef84796a5e02f6f5"],["キム","こちらこそどうぞよろしくお願いします。","我才要请你多多关照。","bd2bbb9aca74fb45"],["ダニエル","あ、はじめまして、どうぞよろしくお願いします。","啊，初次见面，请多关照。","96efce750c62ab5f"],["ダニエル","王さんも韓国人ですか。","你也是韩国人吗？","0f2d751bb9ea69cb"],["王小華","いいえ、違います。韓国人ではありません。","不，我不是韩国人。","3b0854b8c46bcf09"],["王小華","わたしは中国人です。ダニエルさんは？","我是中国人。丹尼尔，你呢？","8fdeee5b5c6e2816"],["ダニエル","僕はイギリス人です。王さんも交換留学生ですか。","我是英国人。你也是交换留学生吗？","c359879c1d2f94e3"],["王小華","はい、そうです。","是的。","28d6cd2968d2616b"]]},{"ja":"冬休みの予定","zh":"寒假计划","words":[["予定","よてい",null,null,"预定，订","4ef167beb74aacfa"],["返事","へんじ",null,null,"答应，回答，答复；回信","2242d630ee8eff1f"],["遅れる","おくれる",null,null,"晚，延误；没赶上，迟到；慢","d0d063eb24a3e663"],["赤い","あかい",null,null,"红色的","34026f6343700b18"],["かぶる","",null,null,"戴（帽子等）；蒙，盖；蒙受，遭受","4842df023f58afb1"],["ギター","",null,null,"吉他","ed8e01f621c2ea72"],["弾く","ひく",null,null,"弹；拉；弹奏","jw30572a953949d0"],["女の子","おんなのこ",null,null,"女孩子；少女，年轻的姑娘","f9054962e76fbc18"],["自分","じぶん",null,null,"自己","29a1a92899451c2e"],["喫茶店","きっさてん",null,null,"茶馆；咖啡店","89f7c0918ed30005"],["開く","ひらく",null,null,"开；开门，营业；打开，翻开；开始，开张；召开，举办","cf67b939a5262d48"],["スーツ","",null,null,"套装，西装","a3ce287042dcb87c"],["着る","きる",null,null,"穿（衣服）","1c1bb7cd437f9241"],["ネクタイ","",null,null,"领带","156bae824844fc62"],["締める","しめる",null,null,"系，束紧；关，关闭；缩减","89c8500578137a5e"],["面接","めんせつ",null,null,"面试","cdf447379e5bb150"],["転勤","てんきん",null,null,"调动工作（调换工作地点）","f6475afb0f4fb237"],["故郷／古里","ふるさと",null,null,"故乡，老家","f0dbc4e8f2d09d72"],["カメラ","",null,null,"相机","c726bb6cf05748b4"],["終わる","おわる",null,null,"完，做完，结束","ed95d723ea0f1e3c"],["～間","かん",null,null,"……期间，……之间；……中间","e17369c9e01de90f"],["山梨県","やまなしけん",null,null,"山梨县（地名）","e22e820811fc5136"],["約束","やくそく",null,null,"约，约定","ba8142fb99418f8c"],["箱根","はこね",null,null,"箱根（地名）","2d39a21777f2bda4"],["のんびり","",null,null,"悠闲自在，无拘无束","dc84d3b38d301e0c"],["過ごす","すごす",null,null,"过，度过；生活；过度","861a1b7122397cb6"],["正月","しょうがつ",null,null,"正月，新年","6049442b2a8fe7b0"],["普段","ふだん",null,null,"平时，平常，平素","915561a9cebacb35"],["更に","さらに",null,null,"更，更加，更进一步；并且，还","c640a8da28b8cd84"],["体験","たいけん",null,null,"体验，经验","5e3530cb9267db1a"],["実家","じっか",null,null,"老家；娘家","c32f107103346528"],["残る","のこる",null,null,"留，留下；剩余，剩下；留传","59f468c92713c9b7"],["仲間","なかま",null,null,"朋友，伙伴，一伙","f34c930346180c23"],["温泉","おんせん",null,null,"温泉","8957d687add14e2e"],["知る","しる",null,null,"知道；清楚，了解；认识，熟悉","bc5d7ad2904cd562"],["リラックス","",null,null,"放松，松弛；轻松，缓和","86342d9550f38218"],["もっと","",null,null,"更，更加，再……一点","77e1f59c6a7c1730"],["もらう","",null,null,"得到，获得，取得","13ec4c49d2a160d3"],["うれしい","",null,null,"高兴的，欢喜的","88cdb01adbaf7a59"],["歩く","あるく",null,null,"走，走路；步行","47cdfab9c721e72b"],["ワンピース","",null,null,"连衣裙","0c9fc5ed1c139542"],["動物園","どうぶつえん",null,null,"动物园","be50ef97c9f9e045"],["見せる","みせる",null,null,"给……看；出示","16d786347bcd5157"],["咲く","さく",null,null,"（花）开","330428769cab2525"],["やめる","",null,null,"停止，放弃，取消；戒","e4d4a0e18290e61a"],["風邪を引く","かぜをひく",null,null,"感冒","e70297d59e1311c6"],["以降","いこう",null,null,"以后，之后","5978da07622026f0"],["出張","しゅっちょう",null,null,"出差","25cf368f5b945743"],["運動会","うんどうかい",null,null,"运动会","c63897306ce9d9e7"],["中止","ちゅうし",null,null,"中止，停止","0a0f55f9d69ee9c8"],["コンテスト","",null,null,"竞赛，比赛","4a5faed322caed07"],["将来","しょうらい",null,null,"将来，未来；前途","e3d7d2faa1a92aba"],["内容","ないよう",null,null,"内容","fc5431283e6d96c5"]],"text":[["课文","クリスマスが終わって、大学は冬休みに入りました。","圣诞节过后，大学放寒假了。","e2e5d3a4ad2858a1"],["课文","10日間の休みがあるので、帰国する学生や、旅行に出かける学生が多いです。","假期有十天，很多学生都回国或外出旅行了。","bf92e0731b2cabef"],["课文","鈴木さんは家族がいる山梨県に帰ります。","铃木要回家人所在的山梨县。","f0f2cca6423aea4d"],["课文","木村さんは友達と約束があって、箱根へ行くことになりました。","木村与朋友约好要去箱根。","4c4aedbc7c181de2"],["课文","王さんとキムさんは特に何の予定も入っていないので、東京でのんびり過ごそうと思っています。","小王和小金没什么特别安排，打算在东京悠闲地度假。","b790feaf4e4ff65e"],["课文","ダニエルさんはアルバイトがあって、東京で冬休みを過ごすことになりました。","丹尼尔要打工，所以决定留在东京过寒假。","214127ea39e0111a"],["课文","お正月を迎える東京は普段より更に賑やかになりました。","即将迎来新年的东京比平时更热闹了。","e23fcee256471f12"],["课文","東京で過ごす王さん、キムさんとダニエルさんは冬休みの時間を利用して、日本のお正月の雰囲気を体験しようと思っています。","留在东京的小王、小金和丹尼尔打算利用寒假体验日本新年的气氛。","b4e518bf2ca4efa7"],["王小華","あさってから冬休みですね。鈴木さんは何か予定がありますか。","后天就放寒假了。铃木，你有什么安排吗？","8cd1f3c4fb5c3309"],["鈴木","わたしは実家の山梨県に帰ることにしました。家族と一緒にお正月を過ごしたいので。","我决定回老家山梨县，想跟家人一起过年。","466e8d562744df48"],["鈴木","王さんたちはどうしますか。","小王，你们怎么安排？","5449629325d1588f"],["王小華","わたしは東京でのんびり過ごすつもりです。","我打算在东京悠闲地度假。","dd8191bf6ec6c5cf"],["キム","わたしも東京のお正月の雰囲気を体験しようと思うので、王さんと一緒に東京に残ることにしました。","我也想体验东京的新年气氛，所以决定和小王一起留在东京。","ec4b9680ec4e07ad"],["鈴木","そうですか。いいですね。","这样啊，真不错。","a918c12761ab89b2"],["王小華","木村さんは冬休みはどう過ごしますか。","木村，你寒假怎么过？","4f266e03f8cce1ef"],["木村","僕はゼミの仲間たちと約束があって、箱根に行くことになりました。","我和研讨班的同学约好去箱根。","9a340e832e7d6600"],["王小華","箱根ですか。いいですね。箱根は温泉が有名ですね。","箱根啊，真好。那里温泉很有名吧。","ffd0efec5eecbd8e"],["木村","よく知っていますね。最近忙しかったので、リラックスしたいですね。","你知道得真多。最近挺忙的，想放松一下。","4f667fb7b3f33357"],["木村","ダニエルさんは？","丹尼尔，你呢？","23ff5e85064e3096"],["ダニエル","僕も旅行に行きたいですが、アルバイトがあるので、東京で過ごすことにしました。","我也想旅行，不过要打工，就决定留在东京了。","9ed0901c365b9cce"],["王小華","そうですか。じゃ、暇な時に、わたしたち東京にいる三人でどこかへ遊びに行きましょう。","这样啊。那有空时，我们三个留在东京的人一起出去玩吧。","623bdc523867918b"],["ダニエル","いいですね。お正月の東京はもっと賑やかになると思いますよ。","好啊。我想过年时东京会更热闹呢。","f1d370c48c9807bf"],["キム","そうですね。東京のお正月の雰囲気を体験してみたいですね。","是啊。真想体验一下东京的新年气氛。","febd5292b78364ff"]]},{"ja":"挨拶はとても大切です","zh":"打招呼很重要","words":[["近所","きんじょ",null,null,"近处，附近；邻居，街坊","4ef8a9362dababcf"],["いってらっしゃい","",null,null,"请走好","892d2d83e8a8444d"],["いってきます","",null,null,"我走了","54e46276fc09f71c"],["言葉","ことば",null,null,"语言；话，话语；词","41e4871e7536df89"],["天候","てんこう",null,null,"天气","83c2bd5a3118da34"],["話題","わだい",null,null,"话题","414aa8a41d2533c7"],["別れる","わかれる",null,null,"分开，分别；分手","d14ee71b65824057"],["外国人","がいこくじん",null,null,"外国人","45a81fb9fcfa86c7"],["驚く","おどろく",null,null,"吃惊，惊讶，吓了一跳","0e8ef1cce8d0ea19"],["丁寧","ていねい",null,null,"礼貌的，恭敬的；小心谨慎的，细心的","91918bee509c604f"],["人間関係","にんげんかんけい",null,null,"人际关系","fa460e09858ceded"],["感性","かんせい",null,null,"感性","3718aa6a642d2a9b"],["表れ","あらわれ",null,null,"表现","ae553b90a557bb96"],["もし","",null,null,"要是，如果，假如","e88cd8e7795fb808"],["あなた","",null,null,"你","e640f55e0224b22e"],["具合","ぐあい",null,null,"情况，状态；（身体）状况；方便，合适","jwf32c428ba65b7f"],["それとも","",null,null,"还是，或者","bfa27bb4143f16d2"],["不満","ふまん",null,null,"不满，不满足，不满意","9ecb883659c96a69"],["逆","ぎゃく",null,null,"相反的；逆，倒","c58322ee68b33c01"],["相手","あいて",null,null,"对方，对象；对手","e58d3a62eccbf761"],["気になる","きになる",null,null,"在乎，介意","eb7a4c79ae3c95c1"],["お互いに","おたがいに",null,null,"互相，相互","a5e2abdda43281e0"],["認める","みとめる",null,null,"允许，认可；认为，判定；承认","917c5616a587285f"],["～同士","どうし",null,null,"一伙……，……们","f67b336c54b75a50"],["意味","いみ",null,null,"意思，意义；意图，用意；意味着","0c625377f24c8097"],["いただきます","",null,null,"我开吃了","37f7ed6ee1334b26"],["ごちそうさまでした","",null,null,"多谢款待","86e285b0e6e8a158"],["言語","げんご",null,null,"语言，言语","cf83a4131a5217cc"],["合図","あいず",null,null,"信号；发信号","1cdb1d52c85089c7"],["含む","ふくむ",null,null,"含；包含，带有，包括","57024ba1006f128c"],["しつける","",null,null,"教育，培养，管教","90b23d3cf9c59cc5"],["習慣","しゅうかん",null,null,"习惯","b3510fb80980561b"],["口","くち",null,null,"口，嘴","jw559058e9302051"],["入社","にゅうしゃ",null,null,"进入公司（工作）","b7b79aee4805a6aa"],["販売","はんばい",null,null,"销售，贩卖","jw6161f1f63bea03"],["新人","しんじん",null,null,"新人，新手","79b42bb512b13c00"],["アシスタント","",null,null,"助手，助理","f6b4c6ca3cbfb693"],["この度","このたび",null,null,"这次，此次","d6f668777cb1337d"],["一員","いちいん",null,null,"一员，一分子","80baa664a9be4cad"],["誇り","ほこり",null,null,"自豪，骄傲；自尊心；荣耀","7982d95094cb4def"],["迷惑をかける","めいわくをかける",null,null,"添麻烦","64f044740d3f278c"],["大いに","おおいに",null,null,"很，非常","b3b4631e82db3cc9"],["期待","きたい",null,null,"期待，期望，希望","c0363efe486b1fee"],["デスク","",null,null,"写字台，办公桌","2163622b2d38b0d7"],["必ずしも","かならずしも",null,null,"（不）一定，（未）必","2bb104f0d543a855"],["時給","じきゅう",null,null,"一小时的工资，一小时的报酬，时薪","180ca3ab0ceb1942"],["働く","はたらく",null,null,"工作；劳动；起作用","2d7347c985e7162e"],["道理で","どうりで",null,null,"怪不得，难怪","a457c037b0d42248"],["朝一","あさいち",null,null,"当天工作开始后的第一时间","8b5f66b1314c0ae8"],["つまり","",null,null,"总之，究竟；就是说，也就是，即","1f877b0dc80bbd5d"],["親友","しんゆう",null,null,"好朋友，至交，知心朋友","745975e4bfcd25c4"],["現場","げんば",null,null,"现场；工地，车间","203d3a00610527c1"],["状況","じょうきょう",null,null,"情况，状况","4ea527e4e3cedbe8"],["犯人","はんにん",null,null,"犯人，罪犯","23e7b73cac435854"],["北","きた",null,null,"北，北方","jw88102644c02c59"],["涙","なみだ",null,null,"泪，眼泪","0fa65181916e3aee"],["積極的","せっきょくてき",null,null,"积极的","d8aa0f293249c802"],["変わる","かわる",null,null,"变化，改变；不同","60edf6d7e3f86ab1"],["整理","せいり",null,null,"整理，收拾；处理，清理","d6766d4cde54d1b0"],["残業","ざんぎょう",null,null,"加班","7aa1b97e7bff5296"],["配属","はいぞく",null,null,"安排，分配","09c56f2b75263dc3"],["守る","まもる",null,null,"保护，守卫；遵守","c747ab4ba1f32ce2"],["申し訳ない","もうしわけない",null,null,"非常抱歉，实在对不起","cc4913fdd2892346"],["嫌い","きらい",null,null,"厌烦的，讨厌的","9b4f1dc5246cae99"],["解く","とく",null,null,"解明，解答；解，解开","6195718f5eb43d28"],["表情","ひょうじょう",null,null,"表情，神情","13848bc674a22cd8"],["不思議","ふしぎ",null,null,"不可思议的","b2521a591b0fad49"],["大会","たいかい",null,null,"大会；大赛","c3aeac1331d421ec"],["優勝","ゆうしょう",null,null,"冠军，第一名","3dcbda9aea6a4083"],["割れる","われる",null,null,"破裂，裂开","6e477764c6bc3316"],["生まれる","うまれる",null,null,"生，出生，诞生；产生","d121f144cd452caf"],["役に立つ","やくにたつ",null,null,"有用处，有益处，有帮助","8ce4382c88a580e8"]],"text":[["课文","朝、近所の人と道で出会って・・・","清晨，在路上遇到邻居……","60932c7b8428bd01"],["课文","伊藤「おはようございます」","伊藤：早上好。","7c22f42e2c7b1352"],["课文","山田「おはようございます」","山田：早上好。","d1d5f24219ecb7fe"],["课文","伊藤「今日は寒いですね」","伊藤：今天真冷啊。","19a0f9f8b43b8e8c"],["课文","山田「そうですね。すっかり冬ですね」","山田：是啊，已经完全入冬了。","c53b7a29fb384eff"],["课文","伊藤「これからお仕事ですか」","伊藤：现在去上班吗？","ce766bbed90e164f"],["课文","山田「ええ」","山田：是的。","b97ed495e91220a2"],["课文","伊藤「お気をつけて。いってらっしゃい」","伊藤：路上小心，慢走。","b622fefe20d834f4"],["课文","山田「いってきます」","山田：我走了。","b2b5312fd0a40b8c"],["课文","これは、よく見られる日本の朝の会話です。別に重要なことを言っているわけではないのですが、このような挨拶は日本人にとって、とても気持ちのいいものです。","这是日本早晨常见的对话。虽没说什么要紧的事，这样的问候却让日本人心情愉快。","d360e7dce06c083e"],["课文","どの国にも挨拶の言葉はありますが、日本人は挨拶をとても大切にし、季節や天候までも話題にし、人に会った時や別れる時など、外国人から見ると驚くほど、丁寧に挨拶します。それは日常の生活や人間関係を大切にして生きている日本人の感性の表れなのです。","各国都有问候语。日本人特别重视寒暄，连季节和天气也会聊到。见面和分别时的礼貌程度常让外国人吃惊。这体现了他们重视日常生活和人际关系的细腻心思。","82bf98a8bd9ff6bd"],["课文","例えば、もしあなたが朝、会社で上司に会った時、「おはようございます」と言わずに黙っていたら、その上司は、あなたは体の具合が悪いのか、それとも自分に何か不満を持っているのか、と考えるでしょう。逆に自分が挨拶したのに、相手が返事をしてくれなかったら、とても気になります。それほど日常生活の中で挨拶は大切なものです。","比如早上在公司遇到上司却一声不吭，对方可能会想你身体不舒服，还是对他有意见。反过来，你打了招呼却没得到回应，也会很在意。可见问候在生活中多么重要。","ba4914be0ee5b0ea"],["课文","あまり深く考えているわけではないのですが、日本人は挨拶することで、お互いに相手の存在を認め合っているのです。","人们虽未深想，却通过问候彼此确认对方的存在。","57acb02574b263e2"],["课文","特に会社などでは、仲間同士で「いってらっしゃい」「お帰りなさい」と言うことで、みんなが「うち」の意識を持つという意味もあるでしょう。","尤其在公司，同事互道「慢走」「欢迎回来」，也有让大家产生归属感的作用。","52cfb5ce16e43b4b"],["课文","また、「いただきます」や「ごちそうさまでした」というような食事の時の挨拶は、他の言語にはあまりないようですが、これは、作った人たちへの感謝や、周りへの合図など、いろいろな意味が含まれています。日本人はこのような挨拶をすることを小さい頃からしつけられているため、毎回意味を考えて言っているわけではなく、習慣として自然に口から出てくるのです。","饭前的「我开动了」和饭后的「多谢款待」在其他语言里不太常见，既感谢做饭的人，也给周围人一个信号。日本人从小就受这样的教导，早已习惯成自然，说时无须多想。","f3067988dfe3de94"],["中村課長","皆さん、ちょっといいですか。ご紹介します。こちらは新人の王さんです。本日から営業アシスタントとして働くことになりました。じゃ、王さん、簡単な自己紹介をお願いします。","打扰大家一下。我介绍一下新人小王，她今天起担任营业助理。小王，请简单介绍一下自己。","997a1659106a7af4"],["王小華","はい。この度、入社いたしました王小華と申します。今年6月に上海東陽大学の日本語学科を卒業しました。日和化粧品会社の一員になれたことを大変誇りに思っています。まだ何もわからず、皆様にご迷惑をかけるようなこともあるかと思います。一日も早く仕事を覚えられるように努力しますので、ご指導、よろしくお願いいたします。","大家好，我是刚入职的王小华，今年六月毕业于上海东阳大学日语系。能成为日和化妆品公司的一员，我深感自豪。我还有许多不懂的地方，可能会给大家添麻烦。我会努力尽快熟悉工作，请多指教。","aafc3733047d80a1"],["みんな","よろしくお願いします。","请多关照。","f45d7ffa6c147b35"],["佐藤部長","王さん、頑張ってください。大いに期待していますよ。","小王，加油，我们对你寄予厚望。","44e8d6ce2ca03a91"],["王小華","はい、頑張ります！","好的，我会努力的！","55870b64b575b58d"],["中村課長","じゃ、王さん、こちらへどうぞ。ここが王さんのデスクです。午前中は、まず人事部に行って説明を受けてください。","小王，请往这边走。这是你的办公桌。上午请先去人事部听说明。","ae002d87e01a3780"],["王小華","はい、わかりました。","好的，明白了。","83356588561a6990"]]},{"ja":"擦れ違い","zh":"擦肩而过","words":[["擦れ違い","すれちがい",null,null,"交错，岔开；分歧","089d1e25d66f1d92"],["店頭","てんとう",null,null,"店门口，铺面，门面","45042688d7e2df8a"],["怒鳴る","どなる",null,null,"大声斥责；大声喊叫，大声叫嚷","312ab3d3482bb2f2"],["調子","ちょうし",null,null,"语气，口气；情况，状况；势头","0dae068dfd71b867"],["文句","もんく",null,null,"牢骚，意见；话语，词句","059923fde2d9ba3a"],["何気ない","なにげない",null,null,"不经意的，无意的；若无其事的","f0bb62ffa6de411f"],["問い合わせる","といあわせる",null,null,"询问，咨询，打听","26737adc5221936f"],["売り切れる","うりきれる",null,null,"售罄，卖光","afe6fb7c5f3e7be7"],["揉める","もめる",null,null,"发生争吵，争执；（由于担心而）着急，焦虑","c8ca2f99f08ccefe"],["わざわざ","",null,null,"特意，特地；故意地","90ac39890a250d42"],["何事","なにごと",null,null,"什么事，何事；怎么回事","d681a3ecb688a64f"],["謝罪","しゃざい",null,null,"道歉，赔礼，谢罪","10b5b72e43b300c4"],["今さら","いまさら",null,null,"事到如今，事已至此","d08bf5c3338f0f11"],["真偽","しんぎ",null,null,"真假，真伪","d6d61bc46cc8a081"],["当然","とうぜん",null,null,"当然，应该，理所当然","9caa2d4da92cbee1"],["思考","しこう",null,null,"思考，考虑","32450bd78b5b2fbd"],["つい","",null,null,"不知不觉，无意中；相隔不远，就在眼前","8fc55a91be89a8be"],["習性","しゅうせい",null,null,"（人的）习癖，习惯；（动物的）习性","322f5aef2e6b7bd0"],["立場","たちば",null,null,"站的地方；立场，角度；处境，境地","92a186279d776e02"],["いちいち","",null,null,"一一，逐一，逐个","048e82f44826c0cc"],["品","しな",null,null,"东西，物品；商品；质量","jw7aca1ef262d6be"],["レジ","",null,null,"收款处，收银台；收款员（“レジスター”的简化语）","10ac27144ef7c424"],["預かる","あずかる",null,null,"（代人）保管，照看；管理，担任","607b9dee8a0a129b"],["店内","てんない",null,null,"店内","6df3c76f67697c50"],["包装","ほうそう",null,null,"包装","b2e9351000d2c9eb"],["慌てる","あわてる",null,null,"惊慌，慌张；急急忙忙，匆忙","400519d725c4af42"],["見つける","みつける",null,null,"看到，找到，发现；眼熟，看习惯","9e587e16688e24c6"],["預ける","あずける",null,null,"存，寄存，存放；委托，托付","592d09b2e2079cdf"],["回路","かいろ",null,null,"线路，回路，电路","63d865944bd5a507"],["馴染む","なじむ",null,null,"熟悉，适应；融合；符合，适合","89c7d8e799992ac3"],["記憶","きおく",null,null,"记忆，记性；记住","1b338ac0f9b69bd1"],["定着","ていちゃく",null,null,"（习俗、观念等）扎根；固定，稳定","6ce2f3d493e5adc1"],["いつの間にか","いつのまにか",null,null,"不知不觉","fecaeb4676a16bda"],["弾き出す","はじきだす",null,null,"弹出去；赶出去，排挤；挤出，算出（费用等）","1d5909db0f752e32"],["発注","はっちゅう",null,null,"订货，订购，发出订单","8955713199255603"],["キャンペーン","",null,null,"宣传活动；（有组织、有目的的）运动","5c166028655f0a3f"],["で","",null,null,"因此，所以；那么","a2e54fdcf32b8cea"],["価格","かかく",null,null,"价格","8b8a1f8104a2fde2"],["日数","にっすう",null,null,"日数，天数","jwc0f5055b17a269"],["製作","せいさく",null,null,"制造，制作","82c12d6e9a63a274"],["営業日","えいぎょうび",null,null,"营业日，工作日","bad8fa84986d3417"],["応じる","おうじる",null,null,"回答；接受；按照，根据","34432bdd0bfa8f5f"],["絞る","しぼる",null,null,"拧，挤；绞尽（脑汁）；集中，缩小","055feeddbf71d308"],["両方","りょうほう",null,null,"双方，两者；两个方面","115d87a5a9e689f9"],["とも","",null,null,"一起，共同；均，都","fd087a59eb76ae59"],["つく","",null,null,"附着，沾上；跟随，伴随；具有，具备","7d196893b1f4077e"],["オフ","",null,null,"关闭，（开关）断开；休假；打折；过时，不合时令","01c2df03fd3f5537"],["発注書","はっちゅうしょ",null,null,"订单","d3c7472e1d05e976"],["インスタント","",null,null,"速成，稍加工即可","d9378d37cde0839a"],["食品","しょくひん",null,null,"食品，食物","8bef3014f4e49594"],["バイト","",null,null,"打零工；打零工的人（“アルバイト”的简化语）","fd8b6f1ccd2ab51a"],["頭痛","ずつう",null,null,"头痛；烦恼，苦恼","jw68ad48b995ce80"],["日常茶飯事","にちじょうさはんじ",null,null,"家常便饭，司空见惯的事","c51022c2d03faf9b"],["貴重","きちょう",null,null,"贵重的，珍贵的，宝贵的","9810766eec839f8b"],["ベスト","",null,null,"最好，最高；全力，竭力","df6e49160c8bdd1b"],["募金箱","ぼきんばこ",null,null,"募捐箱，捐款箱","b9ff7627300071cc"],["懐石料理","かいせきりょうり",null,null,"怀石料理","a5aaa188b43e3f0f"],["傷つける","きずつける",null,null,"弄伤；伤害；挫伤，败坏","775815669ff6d80e"],["夜中","よなか",null,null,"半夜，深夜","85eedadecfdca935"],["非常ベル","ひじょうベル",null,null,"警铃","40e05c5ce8d33934"],["雑巾","ぞうきん",null,null,"抹布","d37867874440bfe9"],["知恵","ちえ",null,null,"智慧，经验；主意，办法","818bcd12743b4ac4"],["的","まと",null,null,"靶子；目标，对象；要点，要害","4c4f847240dc6b15"],["グラム","",null,null,"克","3d22066a29b89875"],["性格","せいかく",null,null,"性格，脾气；性质，特性","657c4125e1ec2d6f"],["反対","はんたい",null,null,"反对；相反的，颠倒","dd4dcd40acff2399"],["申し込み","もうしこみ",null,null,"申请，报名；提议","868738844b789527"],["昨夜","さくや",null,null,"昨夜，昨晚","1713297a682a7acc"],["生まれ変わる","うまれかわる",null,null,"转世，再生；脱胎换骨，新生","1b394b96448bd948"],["進める","すすめる",null,null,"使前进；进行，推进；促进","9d85f3f9a81da1dd"],["控える","ひかえる",null,null,"控制，节制；面临，迫近；等候，待命","692f0593c5fecbda"]],"text":[["课文","あるとき買い物に行った店の店頭で、お客が店員に向かって怒鳴るような調子で文句を言っていた。何気なく聞いていると、そのお客は電話で問い合わせた商品を買いに来たのだが、すでに売り切れてしまい、揉めているようだった。","有次购物时，我听见顾客在店门口大声责怪店员。原来他打电话问过的商品，到店时已售罄，双方为此发生争执。","b8fee9af6ccdbc68"],["课文","お客のほうは「買いに行くからとっておいてくれと言ったはずだ」と言う。それで、わざわざ買いに来たのに、ないとは何事だ、と怒っているのだ。それに対して、店員のほうは、謝罪はするものの、「店頭にありますとお答えはしましたけれど、買いに来られるとか、とっておいてほしいとかはお聞きしていなかったものですから…・・」と言うのである。","顾客说自己明明说过会来买，让店员留着，特意来却扑了空，十分生气。店员虽然道歉，却说只答复有货，没听说他要来买或让人预留。","9b5cce2b8acf0d18"],["课文","今さら事の真偽はわからないが、お客にしてみれば、わざわざ店頭にあるかどうか確認して、あったわけだから、買いに行くのは当然だし、とっておくのが当然だという思いがあるのだろう。それは、本人としてはあまりに当然の思考の流れであるため、とっておいてほしいと言ったつもりになっているのかもしれない。","如今真相难辨。在顾客看来，既然专程确认有货，当然会去买，店家当然该留着。思路太过理所当然，可能就以为自己说过要预留。","456cad2728ab3517"],["课文","人間には、自分が当たり前と思っていることは、つい言った気になってしまう、聞いた気になってしまうという習性がある。だが、自分にとっては当たり前でも、立場の異なる相手にとっては当たり前ではないということもよくあるので、いちいち言葉に出して確認することが大切である。","人常把自以为当然的事当成已经说过或听过的事。但立场不同，对方未必觉得理所当然，所以要逐一说清、确认。","a96d13507c5eec19"],["课文","私も、店員との擦れ違いを経験したことは何度もある。ある店で、まだ買うと決めたわけではなく、ある品を手に持ちつつ、いろいろ見ている途中で、「レジでお預かりしておきましょう」と店員から声をかけられ、渡したのだが、しばらく店内を見て回ってからレジに行くと、その品が包装されていて慌てた。実は、後で見つけたもののほうがよかったので、預けたほうは買わないつもりだったのだ。","我也屡次和店员产生误会。一次还在挑选，店员提议把手上的商品先放收银台。我逛了一圈发现有更好的，原本不打算买寄存那件，到收银台却见已经包好了，顿时慌了。","abd6e65f8b36df11"],["课文","人間には、自分が期待し、求めていることは、聞いた気がしてしまうという習性がある。その店員も、売れてほしいという気持ちがあったため、私がまだ買うと言ったわけではないのに、買うと聞いたつもりになってしまったのだろう。結局、私は買うことになった。","人容易以为自己听到了期望的事。店员希望卖出去，我虽没说要买，他也以为听到了。结果我还是买了。","b90c138e8c1e1831"],["课文","人間には、自分の思考回路や価値観に馴染まないことは聞いても記憶に定着しにくく、いつの間にか記憶の中から弾き出してしまうという習性がある。","与自己思路或价值观不合的事，即使听见也难以记牢，不知不觉间便从记忆中消失。","ff22a12a12bce7ba"],["王小華","課長、今度のキャンペーンのポスターなんですが、どの広告会社にしますか。こちらはTC社、新海社、PC社と光社から届いた見積書です。","课长，这次活动的海报交给哪家广告公司？这是TC、新海、PC和光四家的报价。","e3007c78afe6a1ae"],["中村課長","うん、そろそろ決めないとね。で、王さんの考えは？","是该决定了。你怎么看？","c72f1dc39f48bcb6"],["王小華","そうですね。4社からの見積書を価格、仕上げにかかる日数などから検討しますと、前年同期比で20%も値上げしたTC社や1,000部を製作するのに7営業日もかかる新海社より、PC社と光社のほうがいいんじゃないでしょうか。","看价格和工期，比起同比涨价20%的TC和做一千份要七个工作日的新海，PC和光更好。","1c423ed194429637"],["中村課長","うん、確かに。20%の値上げにはちょっと応じられないし、7営業日もかかるのは時間に無理があるね。じゃ、PC社と光社に絞って考えてみよう。","是啊，涨两成很难接受，七个工作日也来不及。就从这两家中选吧。","75a355c8c6a19ace"],["王小華","はい。ポスター1枚あたりの料金からすると、PC社は185円で、光社は200円となっております。それから、1,000部を製作するのにかかる時間は両方とも3営業日です。ただ、光社の場合は、9月1日から9月30日の間に注文しますと、10%の割引がついています。","PC每张185日元，光每张200日元。一千份都要三个工作日。不过光公司九月一日至三十日下单有九折优惠。","e6f5e087ed9e2c43"],["中村課長","10%オフ？それだと、1枚あたり180円になるな。PC社よりも安くなるじゃない。","九折？那每张180日元，比PC还便宜啊。","d255c513c6655fac"],["王小華","はい、そういうことですね。","没错。","265fb9e41defecb6"],["中村課長","うーん、でも、割引期間中は注文も増えると思うけど…・。品質はちゃんと保証できるかな。","不过打折期间订单会增加，质量有保证吗？","f219220e24a78559"],["王小華","それは・・・。","这就……","f28783a1e6f1948a"],["中村課長","じゃ、やっぱり今回はPC社にしよう。業界で評判もいいし、値段も光社と大きな差がないってことで。","这次还是选PC吧，业内口碑好，价格也相差不大。","626c63aee9719563"],["王小華","はい、わかりました。では、早速発注書を作成します。","好的，我马上做订单。","e51cd0a8c037ebf8"]]}]/*END*/
+ const active=urls[volume]
+ const render=c=>{
+  if(!c||!fast.isConnected)return
+  fast.replaceChildren()
+  const add=(tag,txt,root=fast)=>{const e=document.createElement(tag);e.textContent=txt;root.append(e);return e}
+  add('small','第'+['一','二','三','四'][volume]+'册 · 第 '+(l+1)+' 课')
+  add('h2',c.ja)
+  add('p',c.zh)
+  for(const [i,name] of ['单词','课文'].entries()){
+   const b=add('button',name);b.className='lx-btn'+(showText===!!i?' selected':'');b.onclick=()=>{showText=!!i;render(c)}
+  }
+  const rows=showText?c.text:c.words
+  rows.forEach(a=>{
+   const row=add('div','');row.className='lx-row'
+   const text=showText?a[1]:a[0]
+   const b=add('button','▶',row);b.className='lx-btn';b.setAttribute('aria-label','听 '+text)
+   const body=add('span',text+(showText||!a[1]?'':'　'+a[1]),row)
+   body.lang='ja';add('small',a[showText?2:4],body)
+   b.onclick=()=>{
+    player?.pause()
+    player=new Audio('voice/'+a[showText?3:5]+'.m4a')
+    player.play().catch(()=>{if(fast.isConnected)b.textContent='重试'})
+   }
+  })
+ }
+ if(l===0)render(defaults[volume])
+ const loaded=loadScript(active).then(ok=>{
+  if(ok&&l!==0)render([typeof firstBook==='undefined'?null:firstBook,typeof secondBook==='undefined'?null:secondBook,typeof thirdBook==='undefined'?null:thirdBook,typeof fourthBook==='undefined'?null:fourthBook][volume]?.[l])
+  return ok
+ })
+ const observer=new MutationObserver(()=>{if(!fast.isConnected){player?.pause();observer.disconnect()}})
+ observer.observe(document.getElementById('content'),{childList:true})
+ return {active,loaded}
+}
+
 async function startSite(){
  const status=document.getElementById('startup')
  function stalled(text){
@@ -10737,21 +11010,24 @@ async function startSite(){
   retry.hidden=false
   retry.onclick=()=>location.reload()
  }
- const timer=setTimeout(()=>stalled('课程加载较慢，请检查网络。'),9000)
+ const timer=setTimeout(()=>stalled('完整课程还在加载，已显示的内容可先学习。'),9000)
  try{
   // The single-file practice entry already has the course scripts inlined.
   const files=document.getElementById('courseFiles')
   if(files){
    const urls=Array.from(files.content.querySelectorAll('script'),s=>s.getAttribute('src'))
+   const fast=location.protocol.startsWith('http')?firstView(status,urls):null
    const entry=urls.filter(src=>/^(study|app)\.js\?/.test(src))
    for(const src of entry){
     const link=document.createElement('link')
     link.rel='preload';link.as='script';link.href=src
     document.head.append(link)
    }
+   if(fast)await Promise.race([fast.loaded,new Promise(r=>setTimeout(r,350))])
    const data=urls.filter(src=>!entry.includes(src))
    const ready=await Promise.all(data.map(async src=>{
     // The audio player has a per-clip fallback if the listening index is unavailable.
+    if(fast&&src===fast.active)return fast.loaded
     return await loadScript(src)||src.startsWith('listen/')
    }))
    if(!ready.every(Boolean))throw Error('课程数据未加载完成')

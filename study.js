@@ -145,7 +145,7 @@ function entry(i){
 }
 function bar(){
  if(!db)return ''
- return `<div class="sx-bar">${button('today',icon('time',16)+'今日复习 <b data-count="due">'+dueKeys().length+'</b>')+button('library',icon('star',16)+'例句收藏 <b data-count="saved">'+ids().filter(k=>get(k,'e')).length+'</b>')+button('train',icon('quiz',16)+'例句挖空')+button('all',icon('play',13)+'播放例句')}</div>`
+ return `<div class="sx-bar">${button('today',icon('time',16)+'今日复习 <b data-count="due">'+dueKeys().length+'</b>')+button('library',icon('star',16)+'例句收藏 <b data-count="saved">'+ids().filter(k=>get(k,'e')).length+'</b>')+button('train',icon('quiz',16)+'例句挖空')+button('all',icon('play',13)+'播放例句')+lessonPlus.act('group:phrases','常用搭配')}</div>`
 }
 function paint(){
  for(const el of $$('.sx-box')){
@@ -212,7 +212,7 @@ function today(){
  <p>${due.length?'先练到期词，每组最多 20 个。':scheduled.length?'今天的到期词已完成。'+left:'从本课选 10 个词开始。'}答对后按 1、2、4、7、15、30、60 天的间隔安排，答错的词当天再练。</p>
  <div class="sx-controls">${due.length?button('due','复习到期词','primary'):''}${newKeys.length?button('fresh','学本课新词 · '+Math.min(10,newKeys.length),'outline'):''}${button('train','练习当前词表','outline')}</div>
  <h4>未来七天</h4><div class="sx-week">${intervals.map((_,i)=>{const d=new Date();d.setDate(d.getDate()+i+1);return `<div><small>${d.getMonth()+1}/${d.getDate()}</small><strong>${next.filter(q=>q===day()+i+1).length}</strong></div>`}).join('')}</div>
- <p>做例句挖空题即可加入计划。复习结果独立记录，保留原有「已掌握」标记。${account?.signedIn()?'按账号同步。':'当前为游客，登录后可以合并进度。'}</p>`)
+ <p>闪卡、单词测验和例句挖空都会安排下次复习。复习结果独立记录，保留原有「已掌握」标记。${account?.signedIn()?'按账号同步。':'当前为游客，登录后可以合并进度。'}</p>`)
 }
 
 // Related grammar points link back to full lessons and their original example audio.
@@ -296,10 +296,11 @@ function pick(i){
  updateCount()
  if(gram)body()
 }
-function search(q,norm){
+function search(q,norm,fv){
  if(!db)return ''
  const hits=[]
  for(const n of Object.keys(db.words)){
+  if(fv!==""&&Math.floor(+n/100)!==+fv+1)continue
   for(let i=0;i<db.words[n].length;i++){
    const d=data(n+'-'+i)
    if(!norm(d.t+' '+d.z).includes(q))continue
@@ -309,7 +310,7 @@ function search(q,norm){
  }
  return hits.join('')
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-study]')
  if(!db||!b)return
  const [op,k]=b.dataset.study.split(':')
@@ -359,5 +360,204 @@ document.addEventListener('click',e=>{
  case 'retry':if(run)return begin(run.bad,run.kind);return
  }
 })
-return {exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+return {id,rate,data,play,card,begin,dueKeys,library,exampleQueue,bar,entry,expansion,paint,reset,text,toggle,grammar,lessonQuiz,search,updateCount,active,glinks,annotated}
+})()
+
+// Lesson practice uses the same scoped work entries as the textbook exercises.
+const lessonPlus=(()=>{
+ let blind=false,rec=null,request=0,records=new Map(),list=[],type='favs',book=-1,dict=[],pos=0
+ const act=(op,label,on=false)=>`<button type="button" data-ja="${op}" class="lx-btn${on?' selected':''}">${label}</button>`
+ const bar=s=>'<div class="lx-tools">'+s+'</div>'
+ const title=o=>titles[o.v]+' · 第 '+(o.l+1)+' 课'
+ const slot=(v,l,i)=>[v,l,i].join('.')
+ const current=i=>slot(volume,state.id,i)
+ const lessonKey=o=>(100*(o.v+1)+o.l+1)+'-'+o.i
+ const media=()=>rec?.state==='recording'
+ const hidden=()=>blind&&state.tab===1&&!queue[at]?.[2]
+ function lineTools(){
+  return bar(act('blind',blind?'显示原句':'盲听',blind)+act('write','整句听写')+act('wrong','听写错句')+'<small>录音仅在本课临时回放，切课后清除</small>')
+ }
+ function recordBar(i){
+  return bar(act('mic:'+i,'录音跟读')+act('single:'+i,'只听原句')+'<span class="lx-clip" id="clip'+i+'"></span>')
+ }
+ function drawClip(i){
+  const a=records.get(current(i)),el=$('#clip'+i)
+  if(!el||!a)return
+  el.innerHTML='<audio controls preload="metadata" aria-label="我的跟读录音"></audio>'
+  const player=el.querySelector('audio')
+  player.src=a;player.onplay=()=>{stop();silence(player)}
+ }
+ function silence(except){for(const el of $$('.lx-clip audio'))if(el!==except)el.pause()}
+ function endRec(discard=false){
+  if(discard)request++
+  const old=rec;rec=null
+  if(old){if(old.state==='recording')old.stop();old.stream.getTracks().forEach(t=>t.stop())}
+  for(const b of $$('[data-ja^="mic:"]')){b.textContent='录音跟读';b.classList.remove('selected')}
+ }
+ function clear(){
+  endRec(true);silence()
+  for(const url of records.values())URL.revokeObjectURL(url)
+  records.clear();blind=false
+ }
+ async function mic(i,b){
+  if(media()&&b.classList.contains('selected'))return endRec()
+  endRec(true);silence();stop()
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('当前环境不能录音，请检查麦克风权限')
+  const token=++request,k=current(i)
+  let stream
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(token!==request||!b.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+   const r=rec=new MediaRecorder(stream),parts=[]
+   r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+   r.onstop=()=>{
+    stream.getTracks().forEach(t=>t.stop())
+    if(rec===r)endRec()
+    if(token!==request||!parts.length||current(i)!==k)return
+    if(records.has(k))URL.revokeObjectURL(records.get(k))
+    records.set(k,URL.createObjectURL(new Blob(parts,{type:r.mimeType||parts[0].type})))
+    drawClip(i)
+   }
+   r.onerror=()=>{if(rec===r){endRec(true);toast('录音中断，请重新录音')}}
+   r.start();b.classList.add('selected');b.textContent='结束录音'
+   setTimeout(()=>{if(rec===r)endRec()},90000)
+  }catch{stream?.getTracks().forEach(t=>t.stop());if(token===request){endRec(true);toast('录音未开启，请检查麦克风权限')}}
+ }
+ function normal(s){
+  return String(s).normalize('NFKC').replace(/[\s、。，,.「」“”？！!?・『』：:〜~…（）()]/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
+ }
+ function matches(s,pairs,input){
+  let cursor=0,reach=new Set([0]);const answer=normal(input)
+  const step=options=>{
+   const next=new Set()
+   for(const p of reach)for(const word of options){const v=normal(word);if(answer.startsWith(v,p))next.add(p+v.length)}
+   reach=next
+  }
+  for(const [w,k] of pairs||[]){
+   const n=s.indexOf(w,cursor);if(n<0)continue
+   step([s.slice(cursor,n)]);step([w,k]);cursor=n+w.length
+  }
+  step([s.slice(cursor)])
+  return !!answer&&reach.has(answer.length)
+ }
+ const val=(o,prefix)=>states[o.v].work[o.l+'-'+prefix+o.i]
+ function put(o,prefix,t){const w=states[o.v].work,k=o.l+'-'+prefix+o.i;if(t)w[k]=t;else delete w[k];save()}
+ const sentences=()=>books.flatMap((b,v)=>b.flatMap((c,l)=>c.text.map((_,i)=>({v,l,i}))))
+ function write(wrong){
+  dict=wrong?sentences().filter(o=>val(o,'dict')==='0'):sections().map(o=>({v:volume,l:state.id,i:o.num}))
+  if(!dict.length)return toast('暂时没有需要重练的听写句子')
+  pos=wrong?0:Math.max(0,dict.findIndex(o=>!val(o,'dict')||val(o,'draft')));draw()
+ }
+ function draw(show=false){
+  stop()
+  const o=dict[pos],c=books[o.v][o.l],row=c.text[o.i],s=val(o,'draft')||''
+  modal('整句听写',`<div class="lx-head">${title(o)} · 第 ${o.i+1} 句　${pos+1} / ${dict.length}</div>${bar(act('read','▶ 听原句',true)+act('loop','循环播放')+act('stop','停止'))}<label>听录音输入日文，可用汉字或注音对应的假名<textarea id="dictInput" class="lx-input" maxlength="480" lang="ja" placeholder="入力してください">${wbEsc(s)}</textarea></label>
+  ${bar(act('verify','核对答案',true)+act('reveal','查看原句'))}
+  <div id="dictResult" role="status"></div>${bar((pos?act('back','上一句'):'')+act('forth',pos+1===dict.length?'本组小结':'下一句'))}`,'sx-panel')
+  $('#dictInput').oninput=e=>{put(o,'draft',e.target.value);$('#dictResult').replaceChildren()}
+  $('#dictInput').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();check(false)}}
+  if(show)check(true)
+ }
+ function check(reveal){
+  const o=dict[pos],c=books[o.v][o.l],row=c.text[o.i],input=$('#dictInput').value
+  if(!reveal&&!input.trim())return toast('请先输入听到的句子')
+  const ok=!reveal&&matches(row[1],c.furigana?.[o.i],input)
+  if(!reveal){put(o,'dict',ok?'1':'0');if(ok)put(o,'draft','')}
+  $('#dictResult').innerHTML=`<div class="lx-card"><b>${reveal?'对照原句':ok?'回答正确':'请对照原句核对'}</b><p lang="ja">${withKana(row[1],c.furigana?.[o.i])}</p>${wbEsc(row[2])}${bar(act('ok','自评掌握')+act('miss','加入错句'))}</div>`
+ }
+ function read(loop=false){
+  const o=dict[pos],src=books[o.v][o.l].text[o.i][3]
+  if(loop)start([['听写练习',src,{repeat:true,example:null}]],0,false,true)
+  else one('听写练习',src)
+ }
+ function collection(t=type,v=book){
+  type=t;book=v
+  const words=bookWords.flatMap((b,v)=>b.map(o=>({...o,v}))).filter(o=>book<0||o.v===book)
+  const keys=['favs','wrong','due','phrases','grammar','dict']
+  const nav=bar(keys.map((k,i)=>act('group:'+k,['收藏词','错题词','到期复习','常用搭配','语法错题','听写错句'][i],k===type)).join(''))+bar(['全部四册',...titles].map((name,i)=>act('book:'+(i-1),name,book===i-1)).join('')+act('examples','例句收藏'))
+  if(t==='grammar'||t==='dict'){
+   list=books.flatMap((b,v)=>b.flatMap((c,l)=>(t==='grammar'?c.grammar:c.text).map((r,i)=>({v,l,i,r})))).filter(o=>(v<0||o.v===v)&&val(o,t==='grammar'?'g':'dict')==='0')
+   return modal('复习本',nav+(list.length?act('groupPractice','集中重练',true):'<p>这个范围暂无错题</p>')+list.map((o,i)=>act('error:'+i,title(o)+'　'+wbEsc(o.r[t==='grammar'?0:2]))).join(''),'lx-panel')
+  }
+  const due=new Set(study.dueKeys())
+  list=words.filter(o=>t==='due'?due.has(lessonKey(o)):t==='phrases'?study.data(lessonKey(o)).phrase:states[o.v][t].includes(o.key))
+  const html=list.map((o,i)=>`<div class="lx-row">${act('pron:'+i,icon('audio',16)+'<span class="lx-sr">发音</span>')}<button data-ja="locate:${i}"><b lang="ja">${wbEsc(t==='phrases'?study.data(lessonKey(o)).phrase:o.w[0])}</b>　${wbEsc(o.w[4])}<small>${title(o)}</small></button>${t==='favs'?act('remove:'+i,'移除'):act('look:'+i,'例句')}</div>`).join('')
+  modal('复习本',nav+'<div class="lx-head">共 '+list.length+' 项</div>'+(list.length?bar(act('playlist','全部播放',true)+act('groupPractice','挖空练习 · 最多 20 题'))+html:'<p>这个范围暂无记录</p>'),'lx-panel')
+ }
+ function stats(){
+  const total=k=>states.reduce((n,s)=>n+s[k].length,0)
+  const summary=`<div class="lx-card">四册合计　学完 ${total('done')} / 64 课　掌握 ${total('known')} / ${bookWords.flat().length} 词${bar(act('group:due','到期复习 · '+study.dueKeys().length)+act('group:wrong','错题词 · '+total('wrong')))}</div>`
+  modal('学习进度',summary+states.map((s,v)=>`<details class="lx-compare" ${volume===v?'open':''}><summary>${titles[v]}　${s.done.length} / 16 课　收藏 ${s.favs.length}　错词 ${s.wrong.length}</summary><p>掌握 ${s.known.length} / ${bookWords[v].length} 词</p>${books[v].map((c,l)=>btn('jump:'+v+':'+l+':0:',pad(l+1)+'　'+c.zh+'<small>'+s.known.filter(k=>k.startsWith(l+'-')).length+'/'+c.words.length+' 词</small>'+(s.done.includes(l)?icon('done',17):''),'setting')).join('')}</details>`).join(''),'lx-panel')
+ }
+ function transport(cmd){
+  if(media())return
+  if(cmd==='stop')return stop()
+  if(cmd==='toggle'){
+   if(queue.length)return pause()
+   if(state.tab<=2)return crossPlayer.playAll()
+   return toast('请先选择单词、课文或语法')
+  }
+  if(queue.length)return moveTrack(cmd==='prev'?-1:1)
+ }
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.repeat||e.isComposing||e.keyCode===229||e.target.closest('input,textarea,select,[contenteditable]'))return
+  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&!e.altKey&&!panel.open){
+   const cmd=({KeyP:'toggle',ArrowLeft:'prev',ArrowRight:'next'})[e.code]
+   if(cmd){e.preventDefault();transport(cmd)}return
+  }
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^[1-4]$/.test(e.key))return
+  const opt=panel.open?panel.querySelectorAll('.sx-options button'):state.tab===4?$$('.answers button'):state.tab===5?$$('.pp .ppOpt:not(:disabled)'):[]
+  opt[+e.key-1]?.click()
+ })
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ja]');if(!b)return
+  const [op,x]=b.dataset.ja.split(':'),i=Number(x),o=list[i]
+  switch(op){
+   case 'show':{const row=C().text[i];b.outerHTML='<span lang="ja">'+withKana(row[1],C().furigana?.[i])+'</span><div class="sub">'+wbEsc(row[2])+'</div>';return}
+   case 'update':{
+    if(queue.length||media())return toast('请先停止播放或录音')
+    if(b.dataset.refresh){location.reload();return}
+    b.disabled=true
+    try{const res=await fetch('index.html?t='+Date.now(),{cache:'no-store',headers:{'X-Hiyori-Download':'1'}});if(!res.ok)throw Error()
+     const version=(await res.text()).match(/app[.]js[?]v=([a-z0-9]+)/i)?.[1]
+     if(!version)throw Error()
+     if(version==='learn26')b.textContent='已是最新版本'
+     else{b.dataset.refresh=1;b.textContent='刷新更新'}
+    }catch{b.textContent='暂时无法检查，请重试'}finally{b.disabled=false}return
+   }
+   case 'mic':return mic(i,b)
+   case 'single':return one('原句',C().text[i][3])
+   case 'blind':blind=!blind;body();updatePlayer();return
+   case 'write':case 'wrong':return write(op==='wrong')
+   case 'read':case 'loop':return read(op==='loop')
+   case 'stop':return stop()
+   case 'verify':case 'reveal':return check(op==='reveal')
+   case 'ok':case 'miss':put(dict[pos],'dict',op==='ok'?'1':'0');put(dict[pos],'draft','');return draw()
+   case 'back':pos--;return draw()
+   case 'forth':
+    if(++pos<dict.length)return draw()
+    stop()
+    return modal('本组小结',`<p>已掌握 ${dict.filter(t=>val(t,'dict')==='1').length} / ${dict.length} 句</p>`+bar(act('wrong','重练听写错句')+act('write','回到本课')),'sx-panel')
+   case 'group':stop();return collection(x,b.closest('.lx-panel')?book:-1)
+   case 'book':stop();return collection(type,i)
+   case 'examples':return study.library()
+   case 'locate':return switchBook(o.v,o.l,0,'w'+o.i)
+   case 'look':return study.card(lessonKey(o))
+   case 'remove':states[o.v].favs=states[o.v].favs.filter(k=>k!==o.key);save();body();return collection()
+   case 'pron':return type==='phrases'?study.play(lessonKey(o)):one('',o.w[5])
+   case 'playlist':{
+    const q=list.map(o=>type==='phrases'?(()=>{const d=study.data(lessonKey(o));return [d.t,d.a,{example:d.key}]})():[o.w[0],o.w[5],true])
+    closePanel();return start(q,0,true)
+   }
+   case 'error':case 'groupPractice':{
+    const subset=o?[o]:list.slice(0,20)
+    if(type==='dict'){dict=subset;pos=0;return draw()}
+    return study.begin(subset.map(lessonKey),type==='grammar'?'grammar':'gap')
+   }
+  }
+ })
+ window.addEventListener('pagehide',()=>endRec(true))
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)endRec()})
+ return {lineTools,recordBar,matches,hidden,media,clear,stats,collection,drawClip,act,transport,
+   mask:()=>blind,stopMic:()=>{if(rec)endRec();silence()}}
 })()

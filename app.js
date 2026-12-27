@@ -137,6 +137,7 @@ function rubyControl(){
  return `<button type="button" class="rubySwitch" data-do="ruby" role="switch" aria-checked="${showRuby}" aria-label="假名注音">假名注音<i aria-hidden="true"></i></button>`
 }
 function heading(){
+ try{localStorage.setItem('hiyori.fastLesson',JSON.stringify({v:volume,l:state.id}))}catch{}
  listenTools.card()
  let c=C()
  $('#banner').innerHTML=`<div class="title"><div class="tag"><b>第 ${pad(state.id+1)} 课</b><span>${unit[uid()]}</span></div><h1 lang="ja" class="${c.ja.length>15?'long':c.ja.length>10?'mid':''}">${state.tab===1&&showRuby?withKana(c.ja,c.titleKana):c.ja.split(' ').map(s=>'<span>'+s+'</span>').join(' ')}</h1><div class="translation">${c.zh}${ib('title','audio','朗读标题','speak',17)}</div></div>`+btn('pages',icon('book',16)+'教材原页','pageBtn')+downloads.button()
@@ -212,9 +213,9 @@ function texts(){
  const title=volume?`<div class="sections" role="group" aria-label="课文播放范围">${['全部','短文','会话'].map((v,i)=>`<button data-do="passage:${i}" aria-pressed="${i===passage}">${v}</button>`).join('')}</div>`:icon('chat',17)+C().scene
  const pg=readingPage()-(volume?21:9)
  const heading=`<div class="scene readingBar">${title}<small>${volume?current.length+' 段 · ':''}教材第 ${pg} 页起</small>${study.toggle()+rubyControl()}</div>`
- return tools()+heading+note+current.map(({row:[name,ja,zh],num},i)=>{
+ return tools()+heading+lessonPlus.lineTools()+note+current.map(({row:[name,ja,zh],num},i)=>{
  const start=volume&&name!=='课文'&&(i?current[i-1].row[0]==='课文':volume>=2)
- return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line${showRuby?' annotated':''}" data-track="${i}" id="t${num}">${speak(i)}<b lang="ja">${name==='课文'?'短文 '+pad(num+1):withKana(name,speakerKana[name])}</b><div>${study.text(ja,num,i)}<div class="sub">${state.hide?btn('reveal',zh,'conceal','显示译文'):zh}</div></div></article>`
+ return (start?'<div class="divider">会话'+(volume>=2?' · '+C().scene:'')+'</div>':'')+`<article class="line${showRuby?' annotated':''}" data-track="${i}" id="t${num}">${speak(i)}<b lang="ja">${name==='课文'?'短文 '+pad(num+1):withKana(name,speakerKana[name])}</b><div>${lessonPlus.mask()?lessonPlus.act('show:'+num,'显示本句'):study.text(ja,num,i)+'<div class="sub">'+(state.hide?btn('reveal',zh,'conceal','显示译文'):zh)+'</div>'}${lessonPlus.recordBar(num)}</div></article>`
  }).join('')
 }
 function grammar(){
@@ -224,11 +225,14 @@ function render(){
  sidebar();heading();body()
 }
 function body(){
+ lessonPlus.stopMic()
  $('#content').innerHTML=[words,texts,grammar,flash,test,worksheet][state.tab]()
+ if(state.tab===1)sections().forEach(o=>lessonPlus.drawClip(o.num))
  $('#turn').innerHTML=(state.id>0?btn('lesson:'+(state.id-1),icon('left',15)+'上一课'):'')+'<div class="spacer"></div>'+(state.id<15?btn('lesson:'+(state.id+1),'下一课'+icon('right',15)):btn('stats','学习进度'+icon('chart',15)))
  highlight()
 }
 function go(id,tab=0,target=''){
+ lessonPlus.clear()
  closePanel();stop();study.reset();state.id=id;state.tab=tab;filter=0;passage=0
  wordScope=target.startsWith('w')?wordSource(C(),Number(target.slice(1))):0
  if(wordScope===1)wordScope=0
@@ -368,14 +372,14 @@ function updatePlayer(){
  const drill=queue[at][2]?.drill
  $('#player').classList.toggle('drillPlayer',!!drill)
  $('#player').hidden=false
- $('#player').innerHTML=`<div class="now"><strong lang="ja">${drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
+ $('#player').innerHTML=`<div class="now"><strong lang="ja">${lessonPlus.hidden()?'盲听中':drill?wbEsc(queue[at][0]):queue[at][0]}</strong><small>${preparing?'准备中… ':''}${crossPlayer.enabled()?'第 '+pad(state.id+1)+' 课 · ':''}${pad(at+1)} / ${pad(queue.length)}${listenTools.count()>1?' · '+(round+1)+'/'+listenTools.count()+' 遍':''}</small><button type="button" class="audioOptions" data-do="audioOptions" aria-label="播放设置与定时停止">${icon('time',17)}<span class="timeLeft">${listenTools.clock()}</span></button></div><div class="controls">${ib('prev','prev','上一条')+ib('toggle',playing?'pause':'play',playing?'暂停':'继续播放','primary',19)+ib('next','next','下一条')}</div><div class="popt">${(study.active()&&!series?`<button class="sx-chip" data-study="repeat:${study.active()}" aria-pressed="${!!queue[at][2].repeat}">${icon("loop",14)}循环</button>`:drill?drillMode():mode())+speed()+ib('stop','close','停止播放')}</div>`
  if(drill||state.tab===1&&queue[at].length===2){
   $('#player').insertAdjacentHTML('beforeend','<div class="lineSeek"><input id="lineSeek" aria-label="调整本段播放位置" type="range" min="0" max="1" step="0.01" value="0"><small id="lineTime">0:00</small></div>')
   updateSeek()
  }
 }
 function start(q,i=0,multi=false,silent=false,turn=0,offset=0,origin=state.id){
- if(!q.length)return toast('当前没有可播放的内容')
+ lessonPlus.stopMic();if(!q.length)return toast('当前没有可播放的内容')
  stop();queue=q;at=i;round=turn;series=multi||(listenTools.endLesson&&!silent&&q.length>1);overlaySound=silent;crossPlayer.begin(origin);listenTools.begin();playNow(offset)
 }
 function one(name,src){start([[name,src,true]],0,false,true)}
@@ -657,6 +661,7 @@ const panel=$('#panel')
 let page=0,range=[],zoom=1,favList=[],introId=0
 function closePanel(){if(panel.open){panel.close();if(overlaySound||['collection','intro','sx-panel'].includes(panel.className))stop()}}
 function modal(name,content,cls=''){
+ lessonPlus.stopMic()
  panel.className=cls
  panel.innerHTML=`<div class="modalhead"><h3>${name}</h3>${ib('close','close','关闭','',22)}</div><div class="modalbody">${content}</div>`
  if(!panel.open)panel.showModal()
@@ -708,38 +713,32 @@ closePanel();stop();resetPractice();render();toast('已合并学习进度和收�
 function settings(short=false){
  modal(short?'播放设置':'学习设置',`<div class="setting">播放速度${speed()}</div><div class="setting">播放模式${mode()}</div>${listenTools.options()}<button type="button" class="setting cacheLink" data-cache="list">${icon('download',18)}离线下载 <small>按课或按册</small>${icon('right',16)}</button>`+(short?'':`
  ${[['large','放大日语文字'],['hideKana','隐藏假名'],['hide','隐藏中文释义和译文']].map(([k,n])=>`<label class="setting">${n}<input type="checkbox" data-setting="${k}" ${state[k]?'checked':''}></label>`).join('')}
- <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>按空格暂停或继续播放，按 Esc 关闭窗口。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
+ <p>单词使用 Kyoko 合成语音，部分音频按教材声调调校。点击声调数字可查看高低示意并试听不同读法。点击词性可查看教材原页。“补充”表示原表未注明的词性、用法或声调。</p><p>空格暂停或继续，⌘ ⇧ P 控制播放，⌘ ⇧ ← 或 → 切换条目，数字 1 至 4 选择答案。</p>${window.__TAURI_INTERNALS__?'':'<div class="setting">网站版本 <button type="button" class="lx-btn" data-ja="update">检查更新</button></div>'}<p><a href="https://en.tabsix.com/" target="_blank" rel="noopener">英语学习 ↗</a>　账号共用，两种语言的学习进度分开保存。</p><p id="restoreNote">${account?.signedIn()?'进度按账号同步，导入内容也将同步到其他设备。':'游客进度只保存在当前浏览器，可登录后合并。'}导出包含四册记录、例句收藏、复习日期和句型小测结果，导入可合并收藏、掌握、错题、学完记录和练习作答（同题保留当前答案），也兼容旧版第一册和两册备份。</p><div class="inline">${btn('backup','导出进度','outline')+btn('restore','导入进度','outline')}<input id="importer" hidden type="file" accept=".json,application/json"></div>`),short?'playSetup':'generalSetup')
 }
 function search(){
- modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div id="hits"></div>')
- $('#query').focus();$('#query').oninput=hits;hits()
+ modal('搜索四册','<input type="search" placeholder="输入日语、假名或中文" aria-label="关键词" id="query"><div class="lx-filters"><select aria-label="搜索册次" id="findBook"><option value="">全部四册</option><option value="0">第一册</option><option value="1">第二册</option><option value="2">第三册</option><option value="3">第四册</option></select><select id="findType" aria-label="搜索内容"><option value="">全部类型</option><option value="title">课名</option><option value="0">单词</option><option value="1">课文</option><option value="2">语法</option><option value="ex">例句</option></select></div><div id="hits"></div>')
+ $('#findBook').onchange=hits;$('#findType').onchange=hits;$('#query').focus();$('#query').oninput=hits;hits()
 }
 function hits(){
  const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96))
  let q=norm($('#query').value)
  if(!q){$('#hits').innerHTML='<p>可以搜索四册共 64 课的课名、单词、课文、语法和例句。</p>';return}
- let results=[]
+ const fv=$('#findBook').value,ft=$('#findType').value,num=Number(q.match(/^(?:第)?(\d{1,2})(?:课|課)?$/)?.[1])
+ let results=[],matches=[]
  for(const v of [volume,...books.keys()].filter((v,i)=>!i||v!==volume))for(let [i,c] of books[v].entries()){
- const add=(t,txt,target='')=>results.push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[wordSource(c,Number(target.slice(1)))]:tabs[t]):'课名')+'</small>'+txt,'hit'))
- if(norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
+ if(fv!==''&&+fv!==v)continue
+ const add=(t,txt,target='')=>{if(ft&&ft!==(target?String(t):'title'))return;(target?results:matches).push(btn('jump:'+v+':'+i+':'+t+':'+target,'<small>'+titles[v]+' · 第 '+(i+1)+' 课 · '+(target?(t===0?wordGroups[wordSource(c,Number(target.slice(1)))]:tabs[t]):'课名')+'</small>'+txt,'hit'))}
+ if(num===i+1||norm(c.ja+c.zh).includes(q))add(0,c.ja+'　'+c.zh)
  if(v>=2&&norm(c.scene).includes(q))add(1,'会话 · '+c.scene,'t'+c.text.findIndex(t=>t[0]!=='课文'))
  ;[c.words,c.text,c.grammar].forEach((list,t)=>list.forEach((o,j)=>{
  let txt=t===0?o.slice(0,2).join(' ')+'　'+typeText(o)+'　'+o[4]:t===1?o.slice(1,3).join('　'):o.slice(0,4).join('　')
  if(norm(txt).includes(q))add(t,txt,['w','t','g'][t]+j)
  }))
  }
- $('#hits').innerHTML=(results.join('')+study.search(q,norm))||'<p>没有找到匹配的内容。</p>'
+ $('#hits').innerHTML=(matches.join('')+results.join('')+(!ft||ft==='ex'?study.search(q,norm,fv):''))||'<p>没有找到匹配的内容。</p>'
 }
-function favorites(){
- favList=all.filter(o=>has('favs',o.key))
- let scroll=$('.modalbody')?.scrollTop||0
- modal(titles[volume]+'收藏 · '+favList.length,'<div class="sx-bar"><button data-study="library">例句收藏</button><button data-study="today">今日复习</button></div>'+(favList.length?`<div class="inline">${btn('favPlay',icon('play',14)+'全部播放','primary')+btn('favStop','停止','outline')+mode()}</div>`+favList.map(({l,i,w,key,extra},j)=>`<div class="saved">${ib('favRead:'+j,'audio','播放','speak')+btn('hit:'+l+':0:w'+i,'<small>第 '+(l+1)+' 课'+(extra?' · 补充单词':'')+'</small>'+w[0]+'　'+w[1]+'　'+typeText(w)+'　'+w[4],'hit')+star(key)}</div>`).join(''):'<div class="empty">点单词旁的星标，就能在这里跨课复习。</div>'),'collection')
- $('.modalbody').scrollTop=scroll
-}
-function stats(){
- modal(titles[volume]+'学习进度',`<p>学完 ${state.done.length} / 16 课　掌握 ${state.known.length} / ${all.length} 词　错题 ${state.wrong.length} 个</p>${course.map((c,i)=>btn('lesson:'+i,pad(i+1)+'　'+c.zh+'<small>'+state.known.filter(k=>k.startsWith(i+'-')).length+'/'+c.words.length+' 词</small>'+(has('done',i)?icon('done',17):''),'setting')).join('')}`)
-}
-
+function favorites(){return lessonPlus.collection('favs',-1)}
+function stats(){return lessonPlus.stats()}
 function listenQuestion(){if(state.tab===4&&listen&&deck[idx])one('',deck[idx].w[5])}
 document.addEventListener('change',e=>{
  const x=e.target,a=x.dataset.select,i=+x.value
@@ -748,6 +747,7 @@ document.addEventListener('change',e=>{
  if(x.closest('.accountPanel'))return
  if(x.id==='importer'){restore(x.files[0]);x.value='';return}
  if(x.dataset.setting){state[x.dataset.setting]=x.checked;save();render();return}
+ if(x.closest('.lx-filters'))return
  if(a==='volume')return switchBook(i)
  if(['mode','speed','gap','copies','sleep'].includes(a)){
   syncTrack()
@@ -878,6 +878,7 @@ document.addEventListener('click',e=>{
  if(['master','review'].includes(a)){
  let k=deck[idx].key
  if(has('known',k)!==(a==='master'))flip('known',k)
+ study.rate(study.id(deck[idx].i),a==='master')
  if(a==='review'&&deck.length>1){deck.push(deck.splice(idx,1)[0]);idx--}
  toast(a==='master'?'已掌握':'已移到卡组末尾')
  }
@@ -887,6 +888,7 @@ document.addEventListener('click',e=>{
  quiz.choice=i;let o=deck[idx],ok=quiz.options[i]===o.w[4]
  if(ok)quiz.score++;else quiz.missed.push(o)
  if(has('wrong',o.key)===ok)flip('wrong',o.key)
+ study.rate(study.id(o.i),ok)
  break}
  case 'nextQuiz':idx++;setupQuestion();listenQuestion();break
  case 'restart':resetPractice();listenQuestion();break
@@ -896,6 +898,7 @@ document.addEventListener('click',e=>{
 })
 panel.oncancel=e=>{e.preventDefault();closePanel()}
 document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();closePanel();search();return}
  if(e.key==='Escape'&&!panel.open){document.body.classList.remove('navopen');stop()}
  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
@@ -908,6 +911,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
 function cleanWork(raw){
  const out={}
  for(const [k,v] of Object.entries(raw||{})){
+  if(typeof v==='string' && /^(?:[0-9]|1[0-5])-(?:dict|draft)\d{1,3}$/.test(k)&&v.length<=480&&v){out[k]=v;continue}
   if(typeof v==='string'&&/^(?:[0-9]|1[0-5])-(?:[er]\d{1,3}|g\d{1,2})$/.test(k)){
    const field=k.split('-')[1][0]
    if((field==='r'&&/^\d{1,6}\.[0-8]$/.test(v))||(field==='e'&&v==='1')||(field==='g'&&/^[01]$/.test(v)))out[k]=v

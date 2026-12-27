@@ -39,3 +39,7 @@ for(const [v,book] of books.entries())for(const [i,c] of book.entries()){
 if(included.size!==Object.keys(context.window.hiyoriListeningFiles).length)throw Error('Missing continuous recordings')
 writeFileSync('offline/volumes.json',JSON.stringify(summary))
 console.log('Lessons, audio groups, size range',logs.length,included.size,logs.sort((a,b)=>a[2]-b[2])[0],logs.at(-1))
+
+// Only the four opening lessons are embedded. The last visited book is requested first.
+const initial=books.map(([{ja,zh,words,text}])=>({ja,zh,words:words.map(w=>[w[0],w[1],null,null,w[4],w[5]]),text}))
+writeFileSync('index.html',read('index.html').replace(/\/\*EARLY\*\/[^]*?\/\*END\*\//,()=>'/*EARLY*/'+JSON.stringify(initial).replaceAll('<','\\u003c')+'/*END*/'))
