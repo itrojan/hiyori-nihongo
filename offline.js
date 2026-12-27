@@ -2,8 +2,8 @@
 const downloads=(()=>{
  // Keep the existing per-lesson stores so a book can reuse older downloads,
  // and removing one book never touches the user's progress or other books.
- const prefix='hiyori-lesson-19-',shell='hiyori-base-26',previous=['hiyori-base-24','hiyori-base-19','hiyori-base-20','hiyori-base-21','hiyori-base-22','hiyori-base-23']
- const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v=learn26'
+ const prefix='hiyori-lesson-19-',shell='hiyori-base-'+webVersion
+ const meta='/__hiyori_cache_record',summaryPath='offline/volumes.json?v='+webVersion
  const size=n=>n&&n<1000000?Math.ceil(n/1000)+' KB':(n/1000000).toFixed(1)+' MB'
  const volumeOf=n=>Math.floor(n/100)-1
  const label=n=>titles[volumeOf(n)]+(n%100?' · 第 '+pad(n%100)+' 课':'全册')
@@ -173,24 +173,23 @@ const downloads=(()=>{
   const c=await caches.open(shell)
   const record=await read(c)
   if(record?.complete&&(await c.keys()).length===record.count){ready=true;return}
-  const home=await get('index.html?v=learn26',signal)
+  const home=await get('index.html?v='+webVersion,signal)
   const html=await home.text()
-  const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
-  if(!scripts.includes('app.js?v=learn26')||!scripts.includes('offline.js?v=learn26'))throw Error('version')
-  const paths=['practice.html','icon.svg','spring.svg','autumn.svg','style.css?v=learn26',summaryPath,
-   ...scripts,'auth-sdk.js?v=plus9','cloud.js?v=plus9','account.js?v=learn26']
-  let bytes=home.size
+  if(html.match(/<meta name="ja-release" content="([a-f0-9]+)"/)?.[1]!==webVersion)throw Error('version')
+  const paths=['icon.svg','spring.svg','autumn.svg',summaryPath]
+  const savedText=await webCourse.store(c,signal)
+  let bytes=home.size*2+savedText.bytes
   await pool(paths,async path=>{
-   const blob=await get(path==='practice.html'?'practice.html?v=learn26':path,signal)
-   if(path==='practice.html'&&!(await blob.text()).includes('hiyori-base-24'))throw Error('version')
+   const blob=await get(path,signal)
    if(path===summaryPath)JSON.parse(await blob.text())
    await c.put(path,new Response(blob));bytes+=blob.size
   })
-  // Commit the entry page last. Keep the previous version usable if interrupted.
+  // Both paths use one entry point, selected by location.pathname.
+  await c.put('practice.html',new Response(home))
   await c.put('index.html',new Response(home))
-  await write(c,{bytes,count:paths.length+2,complete:true})
+  await write(c,{bytes,count:paths.length+3+savedText.count,complete:true})
   ready=true
-  await Promise.all(previous.map(k=>caches.delete(k)))
+  await Promise.all((await caches.keys()).filter(k=>k.startsWith('hiyori-base-')&&k!==shell).map(k=>caches.delete(k)))
  }
  async function digest(blob){
   const raw=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())
@@ -298,7 +297,7 @@ const downloads=(()=>{
   for(const id of targets(n)){await caches.delete(prefix+id);saved.delete(id)}
   if(current===n||(n%100===0&&volumeOf(current)===volumeOf(n)))remember(0)
   if(!(await caches.keys()).some(k=>k.startsWith(prefix))){
-   await Promise.all([shell,...previous].map(k=>caches.delete(k)))
+   await Promise.all((await caches.keys()).filter(k=>k.startsWith('hiyori-base-')).map(k=>caches.delete(k)))
   }
   await scan()
   notice=label(n)+'的离线文件已移除，学习记录已保留。'
@@ -337,7 +336,7 @@ const downloads=(()=>{
   const names=await caches.keys()
   if(names.some(k=>k.startsWith(prefix))){
    await scan()
-   if(!offline()&&!active&&names.some(k=>previous.includes(k))){
+   if(!offline()&&!active&&names.some(k=>k.startsWith('hiyori-base-')&&k!==shell)){
     updating=ensureCore().finally(()=>{updating=null})
     await updating
     indicators();markLessons()

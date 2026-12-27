@@ -8,7 +8,7 @@ self.addEventListener('fetch',event=>{
  // in airplane mode. Only the downloader needs a guaranteed network copy.
  if(req.method!=='GET'||u.origin!==self.location.origin||req.headers.has('X-Hiyori-Download')||req.headers.has('Authorization'))return
  const entry=['/','/index.html','/practice.html'].includes(u.pathname)
- if(!entry&&u.pathname!=='/offline/volumes.json'&&!/\.(?:js|css|svg|m4a|webp)$/.test(u.pathname))return
+ if(!entry&&!u.pathname.startsWith('/lessons/')&&u.pathname!=='/offline/volumes.json'&&!/\.(?:js|css|svg|m4a|webp)$/.test(u.pathname))return
  event.respondWith(serve(req,u,entry))
 })
 async function serve(req,u,entry){

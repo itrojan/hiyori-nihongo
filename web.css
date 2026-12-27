@@ -1,0 +1,6 @@
+#networkNote:not([hidden]),.netHint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;line-height:1.65;color:#476252;background:#f1f6ee;border-radius:12px;padding:10px 15px;margin:10px 0}
+.netHint:empty{display:none}
+.netLoad{padding:30px 20px;background:#fff;border-radius:18px;line-height:1.7;text-align:center}
+.netLoad p{margin:10px 0 16px}
+.netLoad button,.netHint button,#networkNote button{font-size:14px;color:#17634e;background:#fff;border:1px solid #a9c9bc;border-radius:9px;padding:7px 14px}
+html.pendingArt #banner{background-image:none}
