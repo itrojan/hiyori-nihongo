@@ -3,4 +3,4 @@
 .netLoad{padding:30px 20px;background:#fff;border-radius:18px;line-height:1.7;text-align:center}
 .netLoad p{margin:10px 0 16px}
 .netLoad button,.netHint button,#networkNote button{font-size:14px;color:#17634e;background:#fff;border:1px solid #a9c9bc;border-radius:9px;padding:7px 14px}
-html.pendingArt #banner{background-image:none}
+html.pendingArt body #banner{background-image:none!important}

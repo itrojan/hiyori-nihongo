@@ -1,6 +1,5 @@
 // Browser only. Navigation, account changes and audio can all request a
 // different lesson during a fetch. Always commit by immutable lesson number.
-document.documentElement.classList.add('pendingArt')
 const webVersion=document.querySelector('meta[name="ja-release"]').content
 const [firstBook,secondBook,thirdBook,fourthBook]=webData.catalog.map(book=>book.map(meta=>({
  ...meta,pending:true,words:[],text:[],grammar:[]
@@ -37,7 +36,7 @@ const webCourse=(()=>{
   refresh()
   try{
    const response=await fetch(url(asset)+(attempt?'&retry='+attempt:''),{
-    signal:ctl.signal,priority,credentials:'same-origin',cache:attempt?'reload':'default'
+    signal:ctl.signal,priority,credentials:'same-origin',cache:attempt?'reload':'force-cache'
    })
    if(response.status!==200||response.redirected)throw Error('network')
    let data
@@ -98,7 +97,7 @@ const webCourse=(()=>{
   study.updateCount()
   status()
  }
- async function pack(v,localOnly=false){
+ async function pack(v,localOnly=false,attempt=0){
   const asset=units[v]
   if(!zip)return false
   const key=url(asset)
@@ -109,7 +108,7 @@ const webCourse=(()=>{
    if(!hit)return false
    bytes=await hit.arrayBuffer()
    if(await digest(bytes)!==asset.hash)throw Error('cache')
-  }else bytes=await request(asset,'low')
+  }else bytes=await request(asset,'low',attempt)
   const parts=await materialize(bytes)
   if(parts.length!==(v?16:15)||parts.some(p=>volumeOf(p.n)!==v))throw Error('book')
   commit(v,parts)
@@ -221,22 +220,36 @@ const webCourse=(()=>{
   })
   return true
  }
+ // Give a tapped lesson the connection before starting nonessential
+ // traffic. If the lesson stalls, the book can still rescue the request.
+ async function yieldToLesson(){
+  const current=inflight.get(wbNum())
+  if(current)await Promise.race([current,sleep(6500)])
+ }
  async function drain(){
   if(active)return
   active=true
   try{
    const visited=new Set()
    while(visited.size<4){
+    await yieldToLesson()
     const v=[volume,0,1,2,3].find(i=>!visited.has(i))
     visited.add(v)
     if(!library[v].some(c=>c.pending))continue
     if(await fromDisk(v))continue
     if(zip&&navigator.onLine){
-     try{if(await pack(v))continue}catch{}
+     try{if(await pack(v))continue}catch{
+      // One interrupted transfer should not turn into sixteen requests.
+      if(navigator.onLine&&library[v].some(c=>c.pending)){
+       await yieldToLesson()
+       try{if(await pack(v,false,1))continue}catch{}
+      }
+     }
     }
     // Data-only per-lesson files also work without DecompressionStream.
     for(let l=0;l<16;l++){
      if(!library[v][l].pending)continue
+     await yieldToLesson()
      const ok=await lesson(num(v,l),false)
      if(!ok&&(!navigator.onLine||failed.size>2))break
     }
@@ -286,7 +299,7 @@ const webCourse=(()=>{
  }
  function start(){
   started=true
-  setTimeout(()=>document.documentElement.classList.remove('pendingArt'),1800)
+  setTimeout(async()=>{await yieldToLesson();document.documentElement.classList.remove('pendingArt')},1800)
   if(C().pending)lesson(wbNum())
   // Prioritize local drafts, last lesson and the next lesson for listening.
   Promise.all(library.map((_,v)=>fromDisk(v))).then(()=>{if(remaining())setTimeout(drain,500)})

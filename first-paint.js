@@ -1,5 +1,6 @@
 // This script precedes the main stylesheet and classroom in the HTML stream.
 // It does not read account credentials or change any progress.
+document.documentElement.classList.add('pendingArt')
 const closeFirstPaint=(()=>{
  const screen=document.getElementById('early')
  let player=null,book=0,index=0
