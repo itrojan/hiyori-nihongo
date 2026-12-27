@@ -270,7 +270,7 @@ const webCourse=(()=>{
  window.addEventListener('hiyori-connected',retry)
  async function check(b){
   if(queue.length||lessonPlus.media())return toast('请先停止播放或录音')
-  if(b.dataset.refresh){location.reload();return}
+  if(b.dataset.refresh){const url=new URL(location.href);url.searchParams.set('v',b.dataset.refresh);location.replace(url);return}
   b.disabled=true
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000)
   try{
@@ -279,7 +279,7 @@ const webCourse=(()=>{
    const data=await res.json()
    if(!data.build)throw Error()
    if(data.build===webVersion)b.textContent='已是最新版本'
-   else{b.dataset.refresh=1;b.textContent='刷新更新'}
+   else{b.dataset.refresh=data.build;b.textContent='刷新更新'}
   }catch{b.textContent='暂时无法检查，请重试'}finally{clearTimeout(timer);b.disabled=false}
  }
  async function store(cache,signal){
@@ -309,4 +309,17 @@ const webCourse=(()=>{
   target:(n,target)=>{focus={n,target}},withLesson,prefetchNext,beforeAdvance,
   collection:(t,v)=>monitor(()=>lessonPlus.collection(t,v)),saved:()=>monitor(()=>study.library()),
   remaining,lesson}
+})()
+
+// Speed up later visits without installing the full offline library.
+// A manual offline installation always owns the scope once requested.
+;(()=>{
+ if(!/^https?:$/.test(location.protocol)||!window.isSecureContext||!navigator.serviceWorker)return
+ const sw=navigator.serviceWorker
+ const start=async()=>{
+  if(!navigator.onLine)return
+  const reg=await sw.getRegistration('/')
+  if(!reg)await sw.register('/home-worker.js',{scope:'/',updateViaCache:'none'})
+ }
+ window.addEventListener('load',()=>setTimeout(()=>start().catch(()=>{}),3500),{once:true})
 })()

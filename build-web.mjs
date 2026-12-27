@@ -88,6 +88,7 @@ for(const [v,book] of books.entries()){
 const exerciseEntry="const entrySource=location.pathname.endsWith('/practice.html')?(new URLSearchParams(location.search).get('src')==='t'?'t':'w'):undefined;const entryBook=entrySource?Number(new URLSearchParams(location.search).get('book')):undefined;if(entrySource){volume=[1,2,3,4].includes(entryBook)?entryBook-1:volume;course=books[volume];all=bookWords[volume];state=states[volume];state.tab=5;state.work[state.id+'-src']=entrySource}"
 // Adapt only the browser's partial-data paths. Fail the build on source drift.
 let app=read('app.js'),study=read('study.js'),listen=read('listening.js'),account=read('account.js')
+app=replace(app,'网站版本 <button',`<span id="versionNote">当前版本 ' + webVersion + '</span> <button`)
 app=replace(app,'bookWords[v].some(o=>o.key===x)','webCourse.hasKey(v,x)')
 account=replace(account,'bookWords[i].map(o=>o.key)','webCourse.keys[i]')
 app=replace(app,'function body(){','function body(){\n if(webCourse.waiting())return')
@@ -125,5 +126,5 @@ const body=js('const webData='+json(config)+';\n'+read('web-loader.js'))+js(list
 const build=sha(head+body+read('sw.js')).slice(0,12)
 const main=replace(head,'<head>','<head>\n<meta name="ja-release" content="'+build+'">\n<!-- Previous updater checks app.js?v='+build+' -->')+body
 for(const path of ['index.html','practice.html'])writeFileSync(path,main)
-writeFileSync('release.json',JSON.stringify({build}))
+writeFileSync('release.json',JSON.stringify({build,htmlSha:sha(main)}))
 console.log('Built',build,'HTML',Buffer.byteLength(main),'gzip',size(main),'first',size(json(openers)),'shared',size(json(shared)),'books',units.map(u=>readFileSync(u.path).length))
