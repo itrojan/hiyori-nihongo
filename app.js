@@ -679,6 +679,7 @@ function intro(id){
 function backup(){
  const a=document.createElement('a')
  const file=new Blob([JSON.stringify({version:3,course:'hiyori',books:states})],{type:'application/json'})
+ if(downloads?.exportProgress)return downloads.exportProgress(file)
  a.href=URL.createObjectURL(file);a.download='日语学习-学习进度.json'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
