@@ -113,7 +113,10 @@ const css=read('style.css')+'\n'+read('web.css')
 const config={catalog,kana,shared,openers,units}
 const preview=[books[0][0].words.slice(0,10).map(w=>[w[0]+(w[1]?'　'+w[1]:''),w[4],w[5]]),books[0][0].text.slice(0,6).map(t=>t.slice(1,4))]
 const preload=catalog.map(b=>b.map(({asset:a})=>a?a.path+'?v='+a.hash.slice(0,16):''))
-const early=read('first-paint.html')+js(read('first-paint.js').replace('/* PREVIEW */',()=>json(preview)).replace('/* ASSETS */',()=>json(preload)))
+// On iOS Safari a short text-only preview can stay blank until the entire
+// document arrives. Paint the site's own icon without an extra request.
+const logo='data:image/svg+xml;base64,'+readFileSync('icon.svg').toString('base64')
+const early=replace(read('first-paint.html'),'src="icon.svg"','src="'+logo+'"')+js(read('first-paint.js').replace('/* PREVIEW */',()=>json(preview)).replace('/* ASSETS */',()=>json(preload)))
 const head=shell.replace(/<link rel="stylesheet"[^>]*>/,'').replace('<body>',()=>'<body>'+early+'<style>'+css+'</style>')
  .replace('<div id="offlineNote"', '<div id="networkNote" role="status" hidden></div><div id="offlineNote"')
  .replace('正在载入四册目录、练习和学习进度…','正在打开课堂…')
